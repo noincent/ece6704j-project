@@ -7,6 +7,9 @@ import uvicorn
 
 from distributed_rag.analysis.compare import compare_experiments
 from distributed_rag.analysis.error_analysis import run_error_analysis
+from distributed_rag.analysis.figures import plot_policy_figures
+from distributed_rag.analysis.qa_cost import summarize_qa_cost
+from distributed_rag.analysis.run_set import summarize_run_set
 from distributed_rag.analysis.summary import summarize_results
 from distributed_rag.data.hotpotqa import build_hotpotqa_paragraph_corpus
 from distributed_rag.evaluation.offline_runner import run_offline_experiment
@@ -100,6 +103,7 @@ def run_offline(
     generator_backend: str | None = typer.Option(settings.generator_backend),
     generator_max_input_tokens: int | None = typer.Option(settings.generator_max_input_tokens),
     generator_max_new_tokens: int = typer.Option(64),
+    skip_generation: bool = typer.Option(False),
     top_k: int = typer.Option(10),
     fixed_budget_bytes: int = typer.Option(6000),
     network_profile: str | None = typer.Option(None),
@@ -109,7 +113,7 @@ def run_offline(
     transfer_time_allowance_s: float = typer.Option(0.5),
     max_queries: int | None = typer.Option(None),
 ) -> None:
-    generator_model, generator_backend, generator_max_input_tokens, _ = _resolve_generator_settings(
+    generator_model, generator_backend, generator_max_input_tokens, generator_max_new_tokens = _resolve_generator_settings(
         generator_config_path=generator_config_path,
         generator_model=generator_model,
         generator_backend=generator_backend,
@@ -133,6 +137,7 @@ def run_offline(
         generator_backend=generator_backend,
         generator_max_input_tokens=generator_max_input_tokens,
         generator_max_new_tokens=generator_max_new_tokens,
+        skip_generation=skip_generation,
         top_k=top_k,
         fixed_budget_bytes=fixed_budget_bytes,
         network=network,
@@ -228,13 +233,14 @@ def run_profile_sweep(
     generator_backend: str | None = typer.Option(settings.generator_backend),
     generator_max_input_tokens: int | None = typer.Option(settings.generator_max_input_tokens),
     generator_max_new_tokens: int = typer.Option(64),
+    skip_generation: bool = typer.Option(False),
     profiles: str = typer.Option("loose,moderate,strict,very_strict"),
     network_profiles_path: Path = typer.Option(Path("configs/network_profiles.yaml")),
     top_k: int = typer.Option(10),
     fixed_budget_bytes: int = typer.Option(6000),
     max_queries: int | None = typer.Option(None),
 ) -> None:
-    generator_model, generator_backend, generator_max_input_tokens, _ = _resolve_generator_settings(
+    generator_model, generator_backend, generator_max_input_tokens, generator_max_new_tokens = _resolve_generator_settings(
         generator_config_path=generator_config_path,
         generator_model=generator_model,
         generator_backend=generator_backend,
@@ -257,6 +263,7 @@ def run_profile_sweep(
             generator_backend=generator_backend,
             generator_max_input_tokens=generator_max_input_tokens,
             generator_max_new_tokens=generator_max_new_tokens,
+            skip_generation=skip_generation,
             top_k=top_k,
             fixed_budget_bytes=fixed_budget_bytes,
             network=profile_map[profile_name],
@@ -287,6 +294,41 @@ def compare_results_command(
         right_label=right_label,
         output_dir=output_dir,
     )
+
+
+@app.command("summarize-run-set")
+def summarize_run_set_command(
+    run: list[str] = typer.Option(..., "--run"),
+    output_dir: Path = typer.Option(Path("artifacts/analysis/run_set")),
+) -> None:
+    summarize_run_set(run, output_dir=output_dir)
+
+
+@app.command("summarize-qa-cost")
+def summarize_qa_cost_command(
+    run: list[str] = typer.Option(..., "--run"),
+    output_dir: Path = typer.Option(Path("artifacts/qa_eval/full_generation_existing")),
+) -> None:
+    summarize_qa_cost(run, output_dir=output_dir)
+
+
+@app.command("plot-policy-figures")
+def plot_policy_figures_command(
+    budget_summary_path: Path = typer.Option(
+        Path("artifacts/policy_only/summary_budget_progression/run_set_summary.csv")
+    ),
+    topk_summary_path: Path = typer.Option(
+        Path("artifacts/policy_only/summary_topk_sweep_very_strict/run_set_summary.csv")
+    ),
+    output_dir: Path = typer.Option(Path("artifacts/policy_only/figures")),
+) -> None:
+    paths = plot_policy_figures(
+        budget_summary_path=budget_summary_path,
+        topk_summary_path=topk_summary_path,
+        output_dir=output_dir,
+    )
+    for path in paths:
+        typer.echo(path)
 
 
 @app.command("error-analysis")

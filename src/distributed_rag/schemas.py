@@ -80,8 +80,15 @@ class QueryRunResult(BaseModel):
     final_prompt_chunk_count: int | None = None
     dropped_chunk_count: int | None = None
     truncated_chunk_count: int | None = None
-    exact_match: float
-    f1: float
+    exact_match: float | None
+    f1: float | None
+    raw_exact_match: float | None = None
+    raw_f1: float | None = None
+    normalized_predicted_answer: str | None = None
+    normalized_exact_match: float | None = None
+    normalized_f1: float | None = None
+    answer_extraction_method: str | None = None
+    qa_error_bucket: str | None = None
     latency_s: float
     transfer_latency_s: float
     retrieval_latency_s: float

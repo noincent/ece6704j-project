@@ -12,9 +12,9 @@ from distributed_rag.evaluation.metrics import (
     evidence_recall,
     gold_evidence_token_share,
     pairwise_policy_jaccard,
-    qa_scores,
+    qa_score_details,
 )
-from distributed_rag.llm.generator import Generator
+from distributed_rag.llm.generator import Generator, PromptBudgeter
 from distributed_rag.policies.factory import build_default_policies
 from distributed_rag.retrieval.embedder import Embedder
 from distributed_rag.retrieval.index import FaissRetriever
@@ -56,6 +56,7 @@ def run_offline_experiment(
     generator_backend: str | None = None,
     generator_max_input_tokens: int | None = None,
     generator_max_new_tokens: int = 64,
+    skip_generation: bool = False,
     top_k: int = 10,
     fixed_budget_bytes: int = 6000,
     network: NetworkConfig | None = None,
@@ -66,12 +67,21 @@ def run_offline_experiment(
 
     embedder = Embedder(embedding_model)
     retriever = FaissRetriever.from_paths(index_dir=index_dir, corpus_path=corpus_path)
-    generator = Generator(
-        generator_model,
-        backend_name=generator_backend,
-        max_input_tokens=generator_max_input_tokens,
-        max_new_tokens=generator_max_new_tokens,
-    )
+    generator: Generator | None = None
+    prompt_budgeter: PromptBudgeter | None = None
+    if skip_generation:
+        prompt_budgeter = PromptBudgeter(
+            generator_model,
+            backend_name=generator_backend,
+            max_input_tokens=generator_max_input_tokens,
+        )
+    else:
+        generator = Generator(
+            generator_model,
+            backend_name=generator_backend,
+            max_input_tokens=generator_max_input_tokens,
+            max_new_tokens=generator_max_new_tokens,
+        )
     policies = build_default_policies(fixed_budget_bytes=fixed_budget_bytes)
 
     rows = list(read_jsonl(queries_path))
@@ -102,12 +112,24 @@ def run_offline_experiment(
                 query_supporting_chunk_ids=support_ids,
             )
 
-            generation_start = time.perf_counter()
-            predicted, gen_meta = generator.generate(
-                question=query.question,
-                chunks=transfer_decision.selected_chunks,
-            )
-            generation_latency = time.perf_counter() - generation_start
+            if skip_generation:
+                if prompt_budgeter is None:
+                    raise RuntimeError("Prompt budgeter was not initialized")
+                predicted = ""
+                gen_meta = prompt_budgeter.build_metadata(
+                    question=query.question,
+                    chunks=transfer_decision.selected_chunks,
+                )
+                generation_latency = 0.0
+            else:
+                if generator is None:
+                    raise RuntimeError("Generator was not initialized")
+                generation_start = time.perf_counter()
+                predicted, gen_meta = generator.generate(
+                    question=query.question,
+                    chunks=transfer_decision.selected_chunks,
+                )
+                generation_latency = time.perf_counter() - generation_start
 
             selected_chunk_ids = [c.chunk_id for c in transfer_decision.selected_chunks]
             selected_set_recall = evidence_recall(
@@ -116,7 +138,9 @@ def run_offline_experiment(
             )
             final_prompt_chunk_ids = _final_prompt_chunk_ids(gen_meta)
             final_prompt_recall = evidence_recall(set(final_prompt_chunk_ids), support_ids)
-            em, f1 = qa_scores(predicted, query.answer)
+            qa_details = None if skip_generation else qa_score_details(predicted, query.answer)
+            em = None if qa_details is None else qa_details.raw_exact_match
+            f1 = None if qa_details is None else qa_details.raw_f1
             final_prompt_token_counts = dict(gen_meta.get("final_prompt_chunk_token_counts", {}))
             dropped_chunk_ids = list(gen_meta.get("dropped_chunk_ids", []))
             truncated_chunk_ids = list(gen_meta.get("truncated_chunk_ids", []))
@@ -146,7 +170,24 @@ def run_offline_experiment(
                 truncated_chunk_count=len(truncated_chunk_ids),
                 exact_match=em,
                 f1=f1,
-                latency_s=retrieval_latency + transfer_decision.estimated_transfer_time_s + generation_latency,
+                raw_exact_match=None if qa_details is None else qa_details.raw_exact_match,
+                raw_f1=None if qa_details is None else qa_details.raw_f1,
+                normalized_predicted_answer=(
+                    None if qa_details is None else qa_details.normalized_predicted_answer
+                ),
+                normalized_exact_match=(
+                    None if qa_details is None else qa_details.normalized_exact_match
+                ),
+                normalized_f1=None if qa_details is None else qa_details.normalized_f1,
+                answer_extraction_method=(
+                    None if qa_details is None else qa_details.answer_extraction_method
+                ),
+                qa_error_bucket=None if qa_details is None else qa_details.qa_error_bucket,
+                latency_s=(
+                    retrieval_latency
+                    + transfer_decision.estimated_transfer_time_s
+                    + generation_latency
+                ),
                 transfer_latency_s=transfer_decision.estimated_transfer_time_s,
                 retrieval_latency_s=retrieval_latency,
                 generation_latency_s=generation_latency,
@@ -163,7 +204,8 @@ def run_offline_experiment(
             query_results.append(result.model_dump())
 
         selected_sets = {
-            row["policy_name"]: set(row["metadata"].get("selected_chunk_ids", [])) for row in query_results
+            row["policy_name"]: set(row["metadata"].get("selected_chunk_ids", []))
+            for row in query_results
         }
         jaccards = pairwise_policy_jaccard(selected_sets)
         for row in query_results:

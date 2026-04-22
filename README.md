@@ -4,34 +4,69 @@ Distributed RAG context-transfer study for ECE6704J / Advanced Computer Networks
 
 ## Motivation
 
-Retrieval-augmented generation is often evaluated as a model-quality problem: retrieve documents,
-put them in a prompt, and measure answer quality. In a distributed setting, however, the retriever
-and generator may run on different machines or services. The retrieved context itself becomes a
-network payload with latency and bandwidth cost.
+Retrieval-augmented generation is usually framed as a model-quality problem: retrieve documents,
+place them in a prompt, and measure answer quality. In a distributed deployment, the retrieved
+context is also a network payload. The retriever and generator may run on different machines or
+services, so every transferred chunk has bandwidth, latency, and prompt-computation cost.
 
-This project studies that transfer step directly. Instead of asking only whether retrieval helps
-generation, we ask:
+This project studies that transfer step directly:
 
 > Under network constraints, which retrieved context should be transferred from retriever to
 > generator?
 
-## Problem Statement
+The goal is not to claim one universally best policy. The goal is to show when transfer policies
+matter and to separate retrieval-depth limits from transfer-selection limits.
 
-For each HotpotQA question, the system retrieves a candidate pool of paragraph chunks. A transfer
-policy then decides which retrieved chunks are sent to the generator under a simulated network
-regime. The experiment measures both systems cost and evidence preservation:
+## Project Focus
 
-- How many bytes are transferred?
-- How much gold supporting evidence is present before and after policy selection?
-- How much evidence actually reaches the final generator prompt?
-- How much distractor context is included?
-- How sensitive are final QA scores to the generator and prompt format?
+The final repo is organized around two evaluation layers:
 
-The goal is not to declare a single best policy. The goal is to understand when policy differences
-become visible and which stage limits performance: retrieval depth, transfer selection, prompt
-construction, or generation.
+- **Primary systems layer:** policy-only evaluation of retrieval, transfer selection, prompt
+  budgeting, evidence recall, distractor ratio, gold evidence token share, bytes, and policy
+  divergence. This is the main project result.
+- **Secondary QA layer:** full-generation T5Gemma diagnostics with raw-vs-normalized QA scoring and
+  latency/byte summaries. This helps explain answer formatting and cost tradeoffs, but raw EM/F1 are
+  not the headline metric.
 
-## System Overview
+FLAN-T5 and LongT5 are kept as earlier generator baselines/diagnostics. T5Gemma is the main
+full-generation model used for the current QA/cost layer.
+
+## Recommended Starting Points
+
+If you only read three things:
+
+- [docs/results_summary.md](docs/results_summary.md): compact factual systems results and tables.
+- [docs/report_results_section.md](docs/report_results_section.md): report-style narrative and
+  figure captions.
+- [docs/qa_evaluation_summary.md](docs/qa_evaluation_summary.md): normalized QA and latency/cost
+  interpretation.
+
+Useful code/config entrypoints:
+
+- Main CLI: `python -m distributed_rag.cli`
+- Offline runner: `src/distributed_rag/evaluation/offline_runner.py`
+- Transfer policies: `src/distributed_rag/policies/`
+- Analysis utilities: `src/distributed_rag/analysis/`
+- QA normalization: `src/distributed_rag/evaluation/qa_normalization.py`
+- Network profiles: `configs/network_profiles.yaml`
+- Main generator config: `configs/generator_t5gemma.yaml`
+
+## Problem Setup
+
+For each HotpotQA question:
+
+1. Retrieve a top-k pool of paragraph chunks.
+2. Apply a context-transfer policy under a simulated network profile.
+3. Build a budgeted generator prompt.
+4. Measure systems cost, evidence preservation, prompt quality, and optionally QA quality.
+
+Evidence is measured at three stages:
+
+- `candidate_pool_evidence_recall`: gold evidence present in retriever top-k.
+- `selected_set_evidence_recall`: gold evidence preserved after policy selection.
+- `final_prompt_evidence_recall`: gold evidence that reaches the final generator input.
+
+## Architecture
 
 ```text
 HotpotQA questions
@@ -49,85 +84,79 @@ context-transfer policy
 budgeted generator prompt
         |
         v
-generator answer + metrics
+systems/evidence metrics and optional answer generation
 ```
 
-The pipeline can run in two modes:
+The repo supports:
 
-- Offline mode: simulates retriever, policy, transfer, prompt construction, and generation in one
-  process.
-- Distributed mode: runs retriever and generator as separate FastAPI services with a client
-  orchestrating the policy step.
+- Offline experiments in one process, which are the main path for controlled policy analysis.
+- A distributed prototype with FastAPI retriever/generator services, kept to validate the original
+  architecture.
 
-Offline mode is the main path for controlled policy experiments.
+## Policies
 
-## Policies Compared
+- `full_transfer`: sends all retrieved chunks. This is an unconstrained reference and intentionally
+  does not obey the network budget.
+- `fixed_budget`: sends chunks in retrieval order up to a fixed byte budget.
+- `adaptive_score_per_byte`: selects chunks by retrieval score per byte under the network-derived
+  byte budget.
+- `oracle_evidence_aware`: uses HotpotQA supporting-evidence labels as an offline upper bound.
 
-- `full_transfer`: sends all retrieved candidate chunks. This is an unconstrained upper-transfer
-  baseline and intentionally ignores the network budget.
-- `fixed_budget`: sends candidates in retrieval order until a fixed byte budget is reached.
-- `adaptive_score_per_byte`: ranks candidates by retrieval score per byte and selects under the
-  network-derived byte budget.
-- `oracle_evidence_aware`: uses HotpotQA supporting evidence labels to prioritize gold chunks under
-  the same network-derived byte budget. This is an offline upper bound, not a deployable policy.
+## Dataset, Models, And Regimes
 
-## Dataset And Stack
-
-- Dataset: HotpotQA validation questions
+- Dataset: HotpotQA validation subset
 - Transfer unit: paragraph chunk
 - Retriever: `sentence-transformers/all-MiniLM-L6-v2`
 - Index: FAISS
-- Main context-capacity generator diagnostic: `google/t5gemma-2b-2b-ul2-it`
-- Comparison generators: `google/flan-t5-base`, `google/long-t5-tglobal-base`
-- Experiment runner: Python CLI under `distributed_rag.cli`
-- Services: FastAPI retriever and generator endpoints
+- Main prompt/full-generation diagnostic: `google/t5gemma-2b-2b-ul2-it`
+- Background generator baselines: `google/flan-t5-base`, `google/long-t5-tglobal-base`
 
-## Key Findings So Far
+Network regimes:
 
-The current 20-query experiments show that the network regime strongly determines whether transfer
-policy effects are visible.
+- Loose (`moderate`): too loose for paragraph-level HotpotQA; policies mostly collapse.
+- Constrained (`strict`): intermediate separation.
+- Stress (`very_strict`): transfer-policy behavior becomes clearly visible.
 
-- Under the `moderate` profile, policies are too similar. Selected-set Jaccard overlap is around
-  `0.96-0.99`, and all policies preserve roughly the same evidence. This regime is too loose for
-  paragraph-sized HotpotQA chunks.
-- Under `very_strict`, policy differences become visible. Adaptive and oracle policies transfer
-  around `500` bytes instead of roughly `5-6 KB`, select only about two chunks, and diverge strongly
-  from the unconstrained baselines.
-- The oracle policy retains more gold evidence than adaptive under `very_strict`, especially with a
-  larger candidate pool. This indicates that score-per-byte selection can miss useful evidence when
-  the transfer budget is tight.
-- Increasing the candidate pool from `top_k=10` to `top_k=20` improves candidate-pool evidence
-  recall from about `0.90` to `0.95`, showing that retrieval depth is a separate bottleneck from
-  transfer selection.
-- T5Gemma and LongT5 reduce prompt-trimming effects compared with FLAN-T5, but QA metrics remain
-  sensitive to generator behavior, prompt formatting, and answer normalization. EM/F1 are useful
-  supporting metrics, but the cleaner systems signal is in evidence recall, distractor ratio, gold
-  evidence token share, transferred bytes, and policy divergence.
+## Main Result Story
 
-For more detail, see [docs/results_summary.md](docs/results_summary.md).
+The current 20-query results support this systems story:
+
+- Loose (`moderate`) budgets are too permissive. Policies select nearly the same chunks, selected-set
+  Jaccard is about `0.96-0.99`, and evidence recall stays at `0.90`.
+- Constrained (`strict`) budgets create intermediate separation. Adaptive transfers about `2852`
+  bytes and selected/final evidence recall drops to `0.85`, while oracle keeps `0.90`.
+- Stress (`very_strict`) budgets reveal the transfer-policy bottleneck. Adaptive and oracle transfer
+  about `500` bytes and select about two chunks, but oracle preserves more evidence and cleaner
+  prompts.
+- Increasing `top_k` from `10` to `20` raises candidate-pool evidence recall from `0.90` to `0.95`,
+  but tight transfer policies still lose evidence downstream. Retrieval depth and transfer
+  selection are separate bottlenecks.
+
+QA should be treated as secondary. T5Gemma full-generation outputs often contain useful answer text
+inside verbose or repeated completions; conservative answer extraction improves normalized QA scores,
+but this is a diagnostic rather than proof of semantic correctness.
 
 ## Repository Layout
 
 ```text
-configs/                    experiment, generator, and network configs
-docs/                       project notes, protocol, and results summary
+configs/                    generator and network configs
+docs/                       handoff, result summaries, and report notes
 scripts/                    local convenience scripts
 src/distributed_rag/        source package
   data/                     HotpotQA processing
   retrieval/                embedding and FAISS indexing
-  policies/                 transfer policies
+  policies/                 context-transfer policies
   llm/                      generator abstraction and prompt budgeting
-  evaluation/               offline runner and metrics
-  analysis/                 result summaries, comparisons, error analysis
+  evaluation/               offline runner, metrics, QA normalization
+  analysis/                 summaries, run-set tables, figures, QA/cost analysis
   services/                 FastAPI services and distributed client
 tests/                      unit tests
 ```
 
-Generated experiment outputs are written under `artifacts/` and are ignored by Git by default.
+Generated outputs live under `artifacts/` and are ignored by Git. The docs include the
+submission-ready numbers so the main findings remain visible without committing local artifacts.
 
 ## Setup
-
-Using Conda:
 
 ```bash
 conda create -y -p .conda-env-fresh python=3.11
@@ -135,125 +164,156 @@ conda activate /absolute/path/to/ece6704j-project/.conda-env-fresh
 pip install -e ".[dev]"
 ```
 
-If Hugging Face access is unstable, set the mirror endpoint before model downloads:
+If Hugging Face access is unstable:
 
 ```bash
 export HF_ENDPOINT=https://hf-mirror.com
 ```
 
-If all required models are already cached locally, offline mode avoids network checks:
+If models are already cached:
 
 ```bash
 export HF_HUB_OFFLINE=1
 export TRANSFORMERS_OFFLINE=1
 ```
 
-## Running Experiments
+## Reproduce The Main Policy-Only Results
 
-Build a HotpotQA paragraph corpus:
+Build data and index:
 
 ```bash
 python -m distributed_rag.cli build-corpus \
   --split validation \
   --output-dir artifacts/data
-```
 
-Build the FAISS index:
-
-```bash
 python -m distributed_rag.cli build-index \
   --corpus-path artifacts/data/hotpot_validation_paragraphs.jsonl \
   --index-dir artifacts/index
 ```
 
-Run the main 20-query T5Gemma baseline under the moderate profile:
+Run the budget progression:
 
 ```bash
 python -m distributed_rag.cli run-offline \
   --queries-path artifacts/data/hotpot_validation_queries.jsonl \
   --corpus-path artifacts/data/hotpot_validation_paragraphs.jsonl \
   --index-dir artifacts/index \
-  --output-dir artifacts/runs/t5gemma_moderate_top10 \
+  --output-dir artifacts/policy_only/t5gemma_moderate_top10 \
   --generator-config-path configs/generator_t5gemma.yaml \
   --network-profile moderate \
   --top-k 10 \
-  --max-queries 20
-```
+  --max-queries 20 \
+  --skip-generation
 
-Run the stricter transfer regimes:
-
-```bash
 python -m distributed_rag.cli run-offline \
   --queries-path artifacts/data/hotpot_validation_queries.jsonl \
   --corpus-path artifacts/data/hotpot_validation_paragraphs.jsonl \
   --index-dir artifacts/index \
-  --output-dir artifacts/runs/t5gemma_very_strict_top10 \
+  --output-dir artifacts/policy_only/t5gemma_strict_top10 \
+  --generator-config-path configs/generator_t5gemma.yaml \
+  --network-profile strict \
+  --top-k 10 \
+  --max-queries 20 \
+  --skip-generation
+
+python -m distributed_rag.cli run-offline \
+  --queries-path artifacts/data/hotpot_validation_queries.jsonl \
+  --corpus-path artifacts/data/hotpot_validation_paragraphs.jsonl \
+  --index-dir artifacts/index \
+  --output-dir artifacts/policy_only/t5gemma_very_strict_top10 \
   --generator-config-path configs/generator_t5gemma.yaml \
   --network-profile very_strict \
   --top-k 10 \
-  --max-queries 20
-```
+  --max-queries 20 \
+  --skip-generation
 
-```bash
 python -m distributed_rag.cli run-offline \
   --queries-path artifacts/data/hotpot_validation_queries.jsonl \
   --corpus-path artifacts/data/hotpot_validation_paragraphs.jsonl \
   --index-dir artifacts/index \
-  --output-dir artifacts/runs/t5gemma_very_strict_top20 \
+  --output-dir artifacts/policy_only/t5gemma_very_strict_top20 \
   --generator-config-path configs/generator_t5gemma.yaml \
   --network-profile very_strict \
   --top-k 20 \
-  --max-queries 20
+  --max-queries 20 \
+  --skip-generation
 ```
 
-Summarize a run:
+Create the combined budget table:
 
 ```bash
-python -m distributed_rag.cli summarize-results \
-  --results-path artifacts/runs/t5gemma_very_strict_top20
+python -m distributed_rag.cli summarize-run-set \
+  --run moderate_top10=artifacts/policy_only/t5gemma_moderate_top10 \
+  --run strict_top10=artifacts/policy_only/t5gemma_strict_top10 \
+  --run very_strict_top10=artifacts/policy_only/t5gemma_very_strict_top10 \
+  --run very_strict_top20=artifacts/policy_only/t5gemma_very_strict_top20 \
+  --output-dir artifacts/policy_only/summary_budget_progression
 ```
 
-Run targeted error analysis:
+## Reproduce The Retrieval-Depth Sweep
 
-```bash
-python -m distributed_rag.cli error-analysis \
-  --results-path artifacts/runs/t5gemma_very_strict_top20
-```
-
-Compare two runs:
-
-```bash
-python -m distributed_rag.cli compare-results \
-  --left-results-path artifacts/runs/t5gemma_moderate_top10 \
-  --right-results-path artifacts/runs/t5gemma_very_strict_top20 \
-  --left-label moderate_top10 \
-  --right-label very_strict_top20
-```
-
-## Artifact Layout
-
-Typical run output:
+Run the same `run-offline --skip-generation` command under `very_strict` with `--top-k 5`, `10`,
+`20`, and `30`, writing to:
 
 ```text
-artifacts/<run_name>/
-  offline_results.jsonl       per-query, per-policy records
-  analysis/
-    policy_summary.csv        aggregated policy table
-    policy_summary.json
-    error_analysis.md         targeted query buckets and sanity checks
+artifacts/policy_only/topk_sweep_very_strict/topk5
+artifacts/policy_only/topk_sweep_very_strict/topk10
+artifacts/policy_only/topk_sweep_very_strict/topk20
+artifacts/policy_only/topk_sweep_very_strict/topk30
 ```
 
-Important fields in `offline_results.jsonl`:
+Summarize:
 
-- `candidate_pool_evidence_recall`: gold evidence recall in retriever top-k before policy selection
-- `selected_set_evidence_recall`: gold evidence recall after policy selection
-- `final_prompt_evidence_recall`: gold evidence recall after prompt budgeting
-- `total_bytes`: bytes transferred by the policy
-- `selected_chunk_count`: number of chunks selected for transfer
-- `final_prompt_chunk_count`: number of chunks included in the final prompt
-- `distractor_ratio_final_prompt`: fraction of final prompt chunks that are not gold evidence
-- `gold_evidence_token_share_final_prompt`: share of final prompt chunk tokens from gold evidence
-- `metadata.selected_set_jaccard_vs_policy`: selected-set overlap with the other policies
+```bash
+python -m distributed_rag.cli summarize-run-set \
+  --run topk5=artifacts/policy_only/topk_sweep_very_strict/topk5 \
+  --run topk10=artifacts/policy_only/topk_sweep_very_strict/topk10 \
+  --run topk20=artifacts/policy_only/topk_sweep_very_strict/topk20 \
+  --run topk30=artifacts/policy_only/topk_sweep_very_strict/topk30 \
+  --output-dir artifacts/policy_only/summary_topk_sweep_very_strict
+```
+
+## Generate Figures
+
+```bash
+python -m distributed_rag.cli plot-policy-figures \
+  --budget-summary-path artifacts/policy_only/summary_budget_progression/run_set_summary.csv \
+  --topk-summary-path artifacts/policy_only/summary_topk_sweep_very_strict/run_set_summary.csv \
+  --output-dir artifacts/policy_only/figures
+```
+
+Generated figures include policy overlap, evidence recall, candidate recall by top-k, selected recall
+under stress constraints, and bytes-vs-evidence tradeoff.
+
+## Reproduce The QA/Cost Summary
+
+This uses existing full-generation artifacts and does not rerun large models:
+
+```bash
+python -m distributed_rag.cli summarize-qa-cost \
+  --run flan_moderate=artifacts/batch20_offline_flan \
+  --run longt5_moderate=artifacts/batch20_offline_longt5 \
+  --run t5gemma_moderate=artifacts/batch20_offline_t5gemma \
+  --run t5gemma_strict=artifacts/batch20_offline_t5gemma_strict \
+  --run t5gemma_very_strict=artifacts/batch20_offline_t5gemma_very_strict \
+  --run t5gemma_very_strict_top20=artifacts/batch20_offline_t5gemma_very_strict_topk20 \
+  --output-dir artifacts/qa_eval/full_generation_existing
+```
+
+Outputs:
+
+- `qa_quality_cost_summary.csv`
+- `qa_quality_cost_summary.md`
+- `qa_error_buckets.csv`
+- `qa_error_examples.md`
+
+## Main Artifact Locations
+
+- Budget progression table: `artifacts/policy_only/summary_budget_progression/run_set_summary.md`
+- Top-k sweep table: `artifacts/policy_only/summary_topk_sweep_very_strict/run_set_summary.md`
+- Policy figures: `artifacts/policy_only/figures/`
+- QA/cost table: `artifacts/qa_eval/full_generation_existing/qa_quality_cost_summary.md`
+- QA examples: `artifacts/qa_eval/full_generation_existing/qa_error_examples.md`
 
 ## Tests
 
@@ -263,8 +323,9 @@ pytest -q
 
 ## Notes
 
-- The `oracle_evidence_aware` policy is for offline analysis only.
-- `full_transfer` is an unconstrained reference point, not a network-budget-compliant policy.
-- The current strongest policy-analysis setting is `very_strict` with `top_k=20`.
-- QA scores should be interpreted alongside evidence and prompt-quality metrics rather than as the
-  sole headline result.
+- `oracle_evidence_aware` is an offline upper bound, not a deployable policy.
+- `full_transfer` is an unconstrained reference, not a budget-compliant policy.
+- Stress (`very_strict`) is a diagnostic regime for this dataset/chunking setup, not a universal
+  deployment claim.
+- Raw EM/F1 are useful but noisy; the main systems evidence is policy divergence, evidence recall,
+  prompt quality, and transferred bytes.

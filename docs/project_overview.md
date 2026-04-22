@@ -1,5 +1,8 @@
 # Project Overview
 
+This is a short technical orientation for teammates. The final result narrative lives in
+`docs/results_summary.md` and `docs/report_results_section.md`.
+
 ## Core Question
 
 This project studies distributed retrieval-augmented generation as a networked systems problem.
@@ -19,7 +22,10 @@ The central question is:
 4. Retrieve a top-k candidate pool for each question.
 5. Apply a context-transfer policy.
 6. Build a budgeted generator prompt.
-7. Record systems, evidence, prompt-quality, and QA metrics.
+7. Record systems, evidence, prompt-quality, and optional QA metrics.
+
+Policy-only evaluation skips generator decoding and is the primary systems-analysis path. Full
+generation is used as a secondary QA/cost diagnostic.
 
 ## Transfer Policies
 
@@ -45,18 +51,19 @@ The analysis also tracks:
 - dropped and truncated chunks
 - distractor ratio in the final prompt
 - gold evidence token share in the final prompt
-- EM/F1 as supporting QA metrics
+- raw and normalized EM/F1 as supporting QA metrics
 
 ## Current Interpretation
 
 The current experiments show that transfer policy effects depend strongly on the network regime.
 
-- `moderate` is too loose for paragraph-level HotpotQA chunks; policies select nearly identical
-  context.
-- `very_strict` forces policies to diverge and exposes transfer-selection bottlenecks.
+- Loose (`moderate`) is too loose for paragraph-level HotpotQA chunks; policies select nearly
+  identical context.
+- Constrained (`strict`) provides intermediate separation.
+- Stress (`very_strict`) forces policies to diverge and exposes transfer-selection bottlenecks.
 - `top_k=20` improves candidate-pool recall compared with `top_k=10`, which helps separate
   retrieval-depth effects from transfer-policy effects.
-- QA scores should be interpreted carefully because they remain sensitive to generator formatting
-  and answer extraction.
+- QA scores should be interpreted carefully. The repo now includes conservative answer extraction
+  and raw-vs-normalized QA summaries, but QA remains secondary to the systems evidence.
 
 See `docs/results_summary.md` for the current result table and interpretation.

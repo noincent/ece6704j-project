@@ -13,7 +13,7 @@ from distributed_rag.evaluation.metrics import (
     evidence_recall,
     gold_evidence_token_share,
     pairwise_policy_jaccard,
-    qa_scores,
+    qa_score_details,
 )
 from distributed_rag.policies.factory import build_default_policies
 from distributed_rag.schemas import (
@@ -107,12 +107,14 @@ def run_distributed_experiment(
                 generation_latency = time.perf_counter() - generation_start
 
                 predicted = gen_data["answer"]
-                em, f1 = qa_scores(predicted, query.answer)
+                qa_details = qa_score_details(predicted, query.answer)
                 selected_chunk_ids = [c.chunk_id for c in decision.selected_chunks]
                 selected_set_recall = evidence_recall(set(selected_chunk_ids), support_ids)
                 final_prompt_chunk_ids = _final_prompt_chunk_ids(gen_meta)
                 final_prompt_recall = evidence_recall(set(final_prompt_chunk_ids), support_ids)
-                final_prompt_token_counts = dict(gen_meta.get("final_prompt_chunk_token_counts", {}))
+                final_prompt_token_counts = dict(
+                    gen_meta.get("final_prompt_chunk_token_counts", {})
+                )
                 dropped_chunk_ids = list(gen_meta.get("dropped_chunk_ids", []))
                 truncated_chunk_ids = list(gen_meta.get("truncated_chunk_ids", []))
 
@@ -143,9 +145,20 @@ def run_distributed_experiment(
                         final_prompt_chunk_count=len(final_prompt_chunk_ids),
                         dropped_chunk_count=len(dropped_chunk_ids),
                         truncated_chunk_count=len(truncated_chunk_ids),
-                        exact_match=em,
-                        f1=f1,
-                        latency_s=retrieval_latency + decision.estimated_transfer_time_s + generation_latency,
+                        exact_match=qa_details.raw_exact_match,
+                        f1=qa_details.raw_f1,
+                        raw_exact_match=qa_details.raw_exact_match,
+                        raw_f1=qa_details.raw_f1,
+                        normalized_predicted_answer=qa_details.normalized_predicted_answer,
+                        normalized_exact_match=qa_details.normalized_exact_match,
+                        normalized_f1=qa_details.normalized_f1,
+                        answer_extraction_method=qa_details.answer_extraction_method,
+                        qa_error_bucket=qa_details.qa_error_bucket,
+                        latency_s=(
+                            retrieval_latency
+                            + decision.estimated_transfer_time_s
+                            + generation_latency
+                        ),
                         transfer_latency_s=decision.estimated_transfer_time_s,
                         retrieval_latency_s=retrieval_latency,
                         generation_latency_s=generation_latency,
@@ -167,7 +180,10 @@ def run_distributed_experiment(
             }
             jaccards = pairwise_policy_jaccard(selected_sets)
             for row in query_results:
-                row["metadata"]["selected_set_jaccard_vs_policy"] = jaccards.get(row["policy_name"], {})
+                row["metadata"]["selected_set_jaccard_vs_policy"] = jaccards.get(
+                    row["policy_name"],
+                    {},
+                )
                 results.append(row)
 
     out_path = Path(output_dir) / "distributed_results.jsonl"

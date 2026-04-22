@@ -1,4 +1,9 @@
 profiles:
+  # Main report regimes:
+  # - loose: generous sanity-check profile
+  # - moderate: Loose regime used in results; too permissive for paragraph HotpotQA
+  # - strict: Constrained regime with intermediate policy separation
+  # - very_strict: Stress regime that exposes transfer-policy behavior
   loose:
     bandwidth_mbps: 100
     rtt_ms: 10
@@ -15,6 +20,7 @@ profiles:
     bandwidth_mbps: 0.25
     rtt_ms: 150
     transfer_time_allowance_s: 0.02
+  # Earlier compatibility profiles kept for older scripts/artifacts.
   good:
     bandwidth_mbps: 100
     rtt_ms: 10

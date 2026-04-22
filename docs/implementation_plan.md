@@ -1,6 +1,7 @@
 # Implementation Notes
 
-This document records the main implementation components and the intended extension points.
+This document records the main implementation components and extension points. It is a codebase
+orientation note; the final result narrative is in `docs/results_summary.md`.
 
 ## Data
 
@@ -53,13 +54,18 @@ Key modules:
 ## Evaluation
 
 Offline evaluation is the main experimental path. It records systems cost, evidence recall at
-multiple stages, prompt-quality metrics, and QA scores.
+multiple stages, prompt-quality metrics, and optional QA scores. Policy-only mode skips generation
+while still building T5Gemma-budgeted prompts.
 
 Key modules:
 
 - `src/distributed_rag/evaluation/offline_runner.py`
 - `src/distributed_rag/evaluation/metrics.py`
+- `src/distributed_rag/evaluation/qa_normalization.py`
 - `src/distributed_rag/analysis/`
+
+Analysis utilities include run-set summaries, policy figures, error-analysis buckets, and
+raw-vs-normalized QA/cost summaries.
 
 ## Services
 
@@ -77,5 +83,5 @@ Key modules:
 
 - Add reranking between retrieval and policy selection.
 - Add profile-tied fixed-budget policies for stricter apples-to-apples network comparisons.
-- Add answer extraction / normalization for verbose generators.
-- Run larger query batches once the strict-regime setup is stable.
+- Add human spot-checking or answer-only prompting for the QA layer.
+- Run larger query batches to validate the 20-query policy-only trends.

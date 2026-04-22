@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from itertools import combinations
 
+from distributed_rag.evaluation.qa_normalization import QAScoreDetails, score_prediction
 from distributed_rag.utils.text import exact_match_score, f1_score
 
 
@@ -70,3 +71,7 @@ def pairwise_policy_jaccard(selected_sets_by_policy: dict[str, set[str]]) -> dic
 
 def qa_scores(prediction: str, ground_truth: str) -> tuple[float, float]:
     return exact_match_score(prediction, ground_truth), f1_score(prediction, ground_truth)
+
+
+def qa_score_details(prediction: str, ground_truth: str) -> QAScoreDetails:
+    return score_prediction(prediction, ground_truth)

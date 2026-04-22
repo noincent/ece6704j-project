@@ -1,92 +1,131 @@
 # Experiment Protocol
 
-## Minimum Viable Run
+This protocol describes the current recommended workflow. Policy-only runs are the primary systems
+experiments; full-generation runs are secondary QA/cost diagnostics.
 
-For each query:
+## Primary Policy-Only Run
 
-1. Retrieve a top-k candidate pool.
-2. Measure candidate-pool evidence recall.
-3. Apply each transfer policy.
-4. Measure selected-set evidence recall and bytes transferred.
-5. Build the budgeted generator prompt.
-6. Measure final-prompt evidence recall, distractor ratio, and gold evidence token share.
-7. Generate an answer and compute EM/F1.
+For each query, a policy-only run:
 
-## Recommended Baselines
+1. Retrieves a top-k candidate pool.
+2. Measures candidate-pool evidence recall.
+3. Applies each transfer policy.
+4. Measures selected-set evidence recall and transferred bytes.
+5. Builds the budgeted T5Gemma-tokenized prompt without decoding.
+6. Measures final-prompt evidence recall, distractor ratio, gold evidence token share, prompt chunk
+   counts, dropped chunks, and truncated chunks.
+7. Leaves EM/F1 unavailable because generation is skipped.
 
-Use `T5Gemma` for the main context-capacity diagnostic:
+Use `--skip-generation` for this path:
 
 ```bash
 python -m distributed_rag.cli run-offline \
   --queries-path artifacts/data/hotpot_validation_queries.jsonl \
   --corpus-path artifacts/data/hotpot_validation_paragraphs.jsonl \
   --index-dir artifacts/index \
-  --output-dir artifacts/runs/t5gemma_moderate_top10 \
+  --output-dir artifacts/policy_only/t5gemma_strict_top10 \
   --generator-config-path configs/generator_t5gemma.yaml \
-  --network-profile moderate \
+  --network-profile strict \
   --top-k 10 \
-  --max-queries 20
+  --max-queries 20 \
+  --skip-generation
 ```
 
-The key stress-test regime is `very_strict`:
+## Recommended Regime Progression
+
+Use the same command shape for:
+
+- Loose (`moderate`), `top_k=10`
+- Constrained (`strict`), `top_k=10`
+- Stress (`very_strict`), `top_k=10`
+- Stress (`very_strict`), `top_k=20`
+
+This progression supports the main result:
+
+- Loose budgets collapse policies.
+- Constrained budgets show intermediate separation.
+- Stress budgets expose transfer-policy behavior.
+- Larger top-k improves available evidence but does not remove transfer-selection loss.
+
+## Retrieval-Depth Sweep
+
+Run Stress (`very_strict`) with:
+
+- `top_k=5`
+- `top_k=10`
+- `top_k=20`
+- `top_k=30`
+
+Summarize the sweep with:
 
 ```bash
-python -m distributed_rag.cli run-offline \
-  --queries-path artifacts/data/hotpot_validation_queries.jsonl \
-  --corpus-path artifacts/data/hotpot_validation_paragraphs.jsonl \
-  --index-dir artifacts/index \
-  --output-dir artifacts/runs/t5gemma_very_strict_top20 \
-  --generator-config-path configs/generator_t5gemma.yaml \
-  --network-profile very_strict \
-  --top-k 20 \
-  --max-queries 20
+python -m distributed_rag.cli summarize-run-set \
+  --run topk5=artifacts/policy_only/topk_sweep_very_strict/topk5 \
+  --run topk10=artifacts/policy_only/topk_sweep_very_strict/topk10 \
+  --run topk20=artifacts/policy_only/topk_sweep_very_strict/topk20 \
+  --run topk30=artifacts/policy_only/topk_sweep_very_strict/topk30 \
+  --output-dir artifacts/policy_only/summary_topk_sweep_very_strict
 ```
+
+## Secondary QA/Cost Analysis
+
+Full-generation T5Gemma runs are useful for QA and latency diagnostics, but they are not the main
+systems signal. Existing full-generation artifacts can be summarized without rerunning large models:
+
+```bash
+python -m distributed_rag.cli summarize-qa-cost \
+  --run flan_moderate=artifacts/batch20_offline_flan \
+  --run longt5_moderate=artifacts/batch20_offline_longt5 \
+  --run t5gemma_moderate=artifacts/batch20_offline_t5gemma \
+  --run t5gemma_strict=artifacts/batch20_offline_t5gemma_strict \
+  --run t5gemma_very_strict=artifacts/batch20_offline_t5gemma_very_strict \
+  --run t5gemma_very_strict_top20=artifacts/batch20_offline_t5gemma_very_strict_topk20 \
+  --output-dir artifacts/qa_eval/full_generation_existing
+```
+
+Read QA results cautiously:
+
+- Raw EM/F1 are exact-match style scores and can undercount verbose correct-looking answers.
+- Normalized EM/F1 use conservative answer extraction and are diagnostic, not human semantic
+  judgments.
+- Local end-to-end latency savings mostly come from shorter prompts reducing generation time, not
+  simulated transfer latency alone.
 
 ## What To Inspect
 
-### Retrieval
+Retrieval:
 
 - Is candidate-pool evidence recall below 1.0?
 - Are the first and second gold chunks ranked highly?
 - Does increasing top-k improve candidate-pool recall?
 
-### Policy Selection
+Policy selection:
 
 - Does selected-set evidence recall drop relative to candidate-pool recall?
 - Does oracle retain more evidence than adaptive under the same budget?
-- Does selected-set Jaccard decrease under stricter network profiles?
-- Are adaptive and fixed-budget actually selecting different chunks?
+- Does selected-set Jaccard decrease from Loose to Constrained to Stress regimes?
+- Are constrained policies selecting meaningfully different chunks?
 
-### Prompt Construction
+Prompt construction:
 
 - Does final-prompt evidence recall drop relative to selected-set recall?
 - How many selected chunks are dropped or truncated?
 - Is gold evidence diluted by distractor chunks?
 - Does gold evidence token share improve under stricter policies?
 
-### QA
+QA:
 
-- Do preserved-evidence cases still fail due to generator formatting?
-- Are EM/F1 changes consistent with evidence retention, or mostly model-specific?
-- Are generated answers too verbose for exact-match scoring?
+- Are preserved-evidence cases still failing due to generator formatting?
+- Does normalization improve T5Gemma more than FLAN/LongT5?
+- Is QA quality retained when bytes and prompt tokens drop?
 
-## Recommended Tables
+## Recommended Tables And Figures
 
-1. Policy vs transferred bytes.
-2. Policy vs candidate / selected / final-prompt evidence recall.
-3. Policy vs selected-set Jaccard.
-4. Policy vs selected/final prompt chunk counts.
-5. Policy vs distractor ratio and gold evidence token share.
-6. Policy vs EM/F1 as secondary QA metrics.
+- Budget progression by policy: bytes, Jaccard, evidence recall, prompt tokens, distractor ratio,
+  gold token share.
+- Retrieval-depth sweep: candidate-pool vs selected-set vs final-prompt recall.
+- Figure set from `plot-policy-figures`.
+- QA/cost summary with raw and normalized EM/F1.
 
-## Current Best Analysis Regime
-
-The most informative current setting is:
-
-- generator: `google/t5gemma-2b-2b-ul2-it`
-- network profile: `very_strict`
-- retrieval depth: `top_k=20`
-- query count: at least 20 for smoke analysis, larger for final plots
-
-This setting makes policy differences visible while still separating retrieval-depth limitations from
-transfer-selection limitations.
+The most informative current systems setting is Stress (`very_strict`) with `top_k=20`, while the
+clearest narrative uses the full progression from Loose to Constrained to Stress.

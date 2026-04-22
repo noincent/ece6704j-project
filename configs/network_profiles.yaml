@@ -1,0 +1,29 @@
+profiles:
+  loose:
+    bandwidth_mbps: 100
+    rtt_ms: 10
+    transfer_time_allowance_s: 1.0
+  moderate:
+    bandwidth_mbps: 20
+    rtt_ms: 50
+    transfer_time_allowance_s: 0.5
+  strict:
+    bandwidth_mbps: 0.5
+    rtt_ms: 100
+    transfer_time_allowance_s: 0.05
+  very_strict:
+    bandwidth_mbps: 0.25
+    rtt_ms: 150
+    transfer_time_allowance_s: 0.02
+  good:
+    bandwidth_mbps: 100
+    rtt_ms: 10
+    transfer_time_allowance_s: 1.0
+  constrained:
+    bandwidth_mbps: 5
+    rtt_ms: 100
+    transfer_time_allowance_s: 0.25
+  severe:
+    bandwidth_mbps: 2
+    rtt_ms: 100
+    transfer_time_allowance_s: 0.25

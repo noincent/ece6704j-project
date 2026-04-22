@@ -1,0 +1,6 @@
+generation:
+  model_name: google/t5gemma-2b-2b-ul2-it
+  backend_name: hf_seq2seq
+  max_input_tokens: 2048
+  max_new_tokens: 64
+  do_sample: false

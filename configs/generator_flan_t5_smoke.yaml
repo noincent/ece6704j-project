@@ -1,0 +1,6 @@
+generation:
+  model_name: google/flan-t5-base
+  backend_name: hf_seq2seq
+  max_input_tokens: 512
+  max_new_tokens: 64
+  do_sample: false

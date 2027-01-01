@@ -4,8 +4,6 @@ import time
 from pathlib import Path
 from typing import Any
 
-import httpx
-
 from distributed_rag.evaluation.metrics import (
     both_gold_chunks_in_top_k,
     chunk_ranks,
@@ -15,6 +13,7 @@ from distributed_rag.evaluation.metrics import (
     pairwise_policy_jaccard,
     qa_score_details,
 )
+from distributed_rag.policies.base import payload_budget_bytes
 from distributed_rag.policies.factory import build_default_policies, study_decisions
 from distributed_rag.schemas import (
     Chunk,
@@ -59,6 +58,9 @@ def run_distributed_experiment(
     top_k: int = 10,
     max_queries: int | None = None,
 ) -> Path:
+    payload_budget_bytes(network)  # Reject impossible links before making any requests.
+    import httpx
+
     output_dir = ensure_dir(output_dir)
     queries = [QueryExample.model_validate(row) for row in read_jsonl(queries_path)]
     policies = build_default_policies(fixed_budget_bytes=fixed_budget_bytes)

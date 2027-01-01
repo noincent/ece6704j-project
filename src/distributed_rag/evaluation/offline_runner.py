@@ -15,6 +15,7 @@ from distributed_rag.evaluation.metrics import (
     qa_score_details,
 )
 from distributed_rag.llm.generator import Generator, PromptBudgeter
+from distributed_rag.policies.base import payload_budget_bytes
 from distributed_rag.policies.factory import build_default_policies, study_decisions
 from distributed_rag.retrieval.embedder import Embedder
 from distributed_rag.retrieval.index import FaissRetriever
@@ -62,8 +63,9 @@ def run_offline_experiment(
     network: NetworkConfig | None = None,
     max_queries: int | None = None,
 ) -> Path:
-    output_dir = ensure_dir(output_dir)
     network = network or NetworkConfig(bandwidth_mbps=20, rtt_ms=50, transfer_time_allowance_s=0.5)
+    payload_budget_bytes(network)  # Reject impossible links before loading models.
+    output_dir = ensure_dir(output_dir)
 
     embedder = Embedder(embedding_model)
     retriever = FaissRetriever.from_paths(index_dir=index_dir, corpus_path=corpus_path)

@@ -38,12 +38,16 @@ dev = [
 
 [project.scripts]
 distributed-rag = "distributed_rag.cli:app"
+rag-compare = "distributed_rag.compare:main"
 
-[tool.setuptools]
-package-dir = {"" = "src"}
+[tool.setuptools.package-dir]
+distributed_rag = "src/distributed_rag"
+"distributed_rag.examples" = "examples"
+"distributed_rag.configs" = "configs"
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.setuptools.package-data]
+"distributed_rag.examples" = ["*.json"]
+"distributed_rag.configs" = ["network_profiles*.yaml"]
 
 [tool.ruff]
 line-length = 100

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import textwrap
 from decimal import Decimal
 from pathlib import Path
 from typing import Annotated
@@ -21,8 +22,20 @@ from distributed_rag.schemas import Chunk, NetworkConfig, TransferDecision
 from distributed_rag.utils.config import load_network_profiles
 from distributed_rag.utils.text import approx_token_count, byte_size_utf8
 
-ROOT = Path(__file__).resolve().parents[2]
+# The wheel bundles the same examples and profiles used by source checkouts.
+PACKAGE = Path(__file__).resolve().parent
+ROOT = PACKAGE if (PACKAGE / "examples").is_dir() else PACKAGE.parents[1]
 NonBlank = Annotated[str, Field(pattern=r"\S")]
+
+
+def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """Reject ambiguous inputs instead of silently taking the final field value."""
+    fields = {}
+    for name, value in pairs:
+        if name in fields:
+            raise ValueError(f"Duplicate JSON field {name!r}")
+        fields[name] = value
+    return fields
 
 
 class Passage(BaseModel):
@@ -69,12 +82,15 @@ def compare(data: RankedInput, network: NetworkConfig) -> dict:
         ids = [chunk.chunk_id for chunk in decision.selected_chunks]
         selected = set(ids)
         dropped = [key for key in pool if key not in selected]
+        milliseconds = Decimal(str(decision.estimated_transfer_time_s)) * 1000
+        if milliseconds > sys.float_info.max:
+            raise ValueError("Transfer time is too large to report in milliseconds")
         row = {
             "selected_ids": ids,
             "dropped_ids": dropped,
             "text_bytes": decision.total_bytes,
             "total_bytes": decision.total_bytes + network.payload_overhead_bytes,
-            "transfer_ms": decision.estimated_transfer_time_s * 1000,
+            "transfer_ms": float(milliseconds),
         }
         if support:
             row["recall"] = evidence_recall(selected, support)
@@ -109,10 +125,11 @@ def print_report(report: dict) -> None:
 
     labeled = "supporting_ids" in report
     if labeled:
-        print(
+        labels = (
             f"Supporting IDs  {json.dumps(report['supporting_ids'])}  |  "
             f"Missing from retrieval  {json.dumps(report['unretrieved_ids'])}"
         )
+        print(textwrap.fill(labels, width=100, break_on_hyphens=False))
     names = {
         "retrieval_order": "Retrieval order",
         "score_per_byte": "Score per byte",
@@ -121,7 +138,30 @@ def print_report(report: dict) -> None:
     }
     rows = [*report["policies"].values(), *report["references"].values()]
     width = max(len("Selected IDs"), *(len(json.dumps(row["selected_ids"])) for row in rows))
+    dropped_key = "lost_ids" if labeled else "dropped_ids"
+    dropped_label = "Lost support" if labeled else "Dropped IDs"
+    # Keep the compact table for small examples. Long ID lists get their own lines
+    # so the unconstrained reference cannot push all the metrics off screen.
+    wide = width + max(len(json.dumps(row[dropped_key])) for row in rows) > 40
     for group, title in [("policies", "Policies"), ("references", "References")]:
+        if wide:
+            print(f"\n{title}")
+            for name, row in report[group].items():
+                print(
+                    f"{names[name]}  |  {row['text_bytes']} B text  |  {row['total_bytes']} B total"
+                    f"  |  {row['transfer_ms']:.7g} ms"
+                    + (f"  |  Recall {row['recall']:.2f}" if labeled else "")
+                )
+                for key, label in (("selected_ids", "Selected IDs"), (dropped_key, dropped_label)):
+                    print(
+                        textwrap.fill(
+                            f"  {label}  {json.dumps(row[key])}",
+                            width=100,
+                            subsequent_indent="    ",
+                            break_on_hyphens=False,
+                        )
+                    )
+            continue
         print(
             f"\n{title:<18} {'Selected IDs':<{width}}  Text B  Total B   Time ms"
             + ("  Recall  Lost support" if labeled else "  Dropped IDs")
@@ -178,21 +218,23 @@ def main() -> None:
     try:
         path = ROOT / "examples/bridge.json" if args.input is None else args.input
         raw = sys.stdin.buffer.read() if path == "-" else Path(path).read_bytes()
-        data = RankedInput.model_validate_json(raw)
+        parsed = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_fields)
+        data = RankedInput.model_validate(parsed)
         report = compare(data, link_from_args(args))
-    except (OSError, ValueError) as error:
+        if args.json:
+            print(json.dumps(report, indent=2, allow_nan=False))
+            return
+    except (OSError, ValueError, OverflowError) as error:
         parser.error(str(error))
-    if args.json:
-        print(json.dumps(report, indent=2))
-    else:
-        if data.question:
-            print(data.question)
-        if args.input is None:
-            print("Synthetic passages in retrieval order")
-            for p in data.passages:
-                print(f"{p.id}  {byte_size_utf8(p.text)} B  score {p.score:.2f}  {p.text}")
-            print()
-        print_report(report)
+
+    if data.question:
+        print(data.question)
+    if args.input is None:
+        print("Synthetic passages in retrieval order")
+        for p in data.passages:
+            print(f"{p.id}  {byte_size_utf8(p.text)} B  score {p.score:.2f}  {p.text}")
+        print()
+    print_report(report)
 
 
 if __name__ == "__main__":

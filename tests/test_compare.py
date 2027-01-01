@@ -135,3 +135,75 @@ def test_invalid_input_fails_cleanly(args, stdin):
     result = run_cli(*args, stdin=stdin, check=False)
     assert result.returncode != 0 and not result.stdout
     assert result.stderr and "Traceback" not in result.stderr
+
+
+def test_equal_decimal_densities_keep_retrieval_order_except_in_historical_mode():
+    # Both passages score exactly 0.1 per byte. Only one fits the 3-byte cap.
+    data = json.dumps(
+        {
+            "passages": [
+                {"id": "first", "text": "猫", "score": 0.3},
+                {"id": "second", "text": "a", "score": 0.1},
+            ],
+            "supporting_ids": ["first"],
+        }
+    )
+    link = ("-", "--milliseconds", "3", "--overhead-bytes", "0")
+    current = compare(*link, stdin=data)["policies"]["score_per_byte"]
+    assert current["selected_ids"] == ["first"]
+    assert current["recall"] == 1
+    replay = compare(*link, "--historical", stdin=data)["policies"]["score_per_byte"]
+    assert replay["selected_ids"] == ["second"]
+
+
+def test_decimal_rate_and_exact_fit_report_the_same_deadline():
+    data = json.dumps({"passages": [{"id": "A", "text": "x" * 141, "score": 1}]})
+    result = compare("-", "--bandwidth-mbps", "0.0157", stdin=data)
+    assert result["capacity_bytes"] == 157
+    for policy in result["policies"].values():
+        assert policy["total_bytes"] == 157
+        assert policy["transfer_ms"] == 80
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        '{"passages": [], "supporting_ids": ["A"], "supporting_ids": []}',
+        '{"passages": [{"id":"A", "text":"foo", "score":1, "score":0.1}]}',
+    ],
+)
+def test_rejects_duplicate_json_fields(data):
+    run = run_cli("-", "--json", stdin=data, check=False)
+    assert run.returncode == 2
+    assert not run.stdout
+    assert "Duplicate JSON field" in run.stderr
+
+
+@pytest.mark.parametrize(
+    "flags",
+    [
+        ["--bandwidth-mbps", "1e-310", "--overhead-bytes", "0"],
+        ["--bandwidth-mbps", "1e305", "--historical"],
+    ],
+)
+def test_nonfinite_derived_values_fail_before_printing_json(flags):
+    run = run_cli(BRIDGE, "--json", *flags, check=False)
+    assert run.returncode == 2
+    assert not run.stdout
+    assert "Traceback" not in run.stderr
+
+
+def test_long_ids_do_not_push_every_table_column_out_of_view():
+    passages = [{"id": f"hotpot-{i:03d}", "text": "12345678", "score": 1} for i in range(20)]
+    data = json.dumps({"passages": passages})
+    output = run_cli("-", stdin=data).stdout
+    assert max(map(len, output.splitlines())) <= 100
+    assert all(p["id"] in output for p in passages)
+    full = compare("-", stdin=data)["references"]["unconstrained"]
+    assert full["selected_ids"] == [p["id"] for p in passages]
+
+
+def test_readme_output_matches_the_runnable_bridge_example():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    expected = readme.split("```text\n", 1)[1].split("```", 1)[0]
+    assert run_cli(BRIDGE).stdout == expected

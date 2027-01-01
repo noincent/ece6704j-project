@@ -6,6 +6,18 @@ For the original behavior throughout, use the original submission at `e7664ad` a
 To run the corrected **wire** budgets, omit each `--network-profiles-path` argument and use
 different output directories. Keep each mode in a separate run set.
 
+When comparing the two output formats, use the following mapping.
+
+| Quantity | Study result | Comparison CLI (`--json`) |
+| --- | --- | --- |
+| Passage body bytes | `total_bytes` | `text_bytes` |
+| Modeled bytes including one envelope | `total_bytes` + configured overhead | `total_bytes` |
+| Modeled serialization time | `transfer_latency_s` in seconds | `transfer_ms` in milliseconds |
+
+The study uses an independent 6,000-byte fixed baseline by default. The CLI gives
+both policies the same budget. Historical mode also preserves the original floating-point
+ordering for score per byte.
+
 Run commands from the repository root in a fresh Python 3.11 environment.
 
 ```bash

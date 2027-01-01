@@ -1,12 +1,21 @@
 # Which retrieved passages fit on a slow link?
 
-Compare two ways to send RAG passages over a simulated slow link and see which evidence each drops.
+When a retriever and a language model run on separate machines, the link between
+them can limit how much evidence reaches the model. Give this command-line tool
+your ranked passages and a simulated link. It shows what fits, how long it takes
+to send and which supporting passages each policy drops.
 
-**ECE6704J · Advanced Computer Networks · team course project**
+**Same 64-byte text budget, opposite outcomes.** Each example needs two passages
+to answer the question. The table shows how many of those two each policy keeps.
 
-This CPU-only CLI compares retrieval order and score per byte under the same text budget.
-It uses the [transfer policies](src/distributed_rag/policies/) from the team's distributed
-retrieval-augmented generation (RAG) study.
+| Synthetic question | Retrieval order | Score per byte |
+| --- | --- | --- |
+| [Where was the bridge designer born?](examples/bridge.json) | 2 of 2 | 1 of 2 |
+| [When and where does the ferry leave?](examples/ferry.json) | 0 of 2 | 2 of 2 |
+
+The tool uses the [transfer policies](src/distributed_rag/policies/) from our
+[distributed RAG study](docs/results_summary.md), a team project for ECE6704J,
+Advanced Computer Networks.
 
 ## Try the 64-byte decision
 
@@ -52,6 +61,8 @@ python -m pytest -q
 ## Compare your own ranked passages
 
 Save one UTF-8 JSON object as `passages.json` or pass `-` to read it from stdin.
+Use each field name once per object. Duplicate fields fail validation, including
+repeated scores or support lists.
 
 ```json
 {
@@ -73,7 +84,8 @@ python -m distributed_rag.compare - --profile very_strict --json < passages.json
   original UTF-8 body bytes, including whitespace.
 - Retrieval order scans the array. Greedy scans by descending score per byte, breaking
   ties by input order. Both skip whole passages that exceed the remaining budget and
-  keep looking. Neither receives support labels.
+  keep looking. Neither receives support labels. For example, 0.3 points over
+  three bytes ties 0.1 points over one byte. The earlier passage wins the tie.
 - `supporting_ids` is an optional list of unique IDs. Recall is the fraction of **all**
   supporting IDs selected. `unretrieved_ids` were missing from the input pool.
   `lost_ids` were retrieved but dropped by that policy. Without labels, or with an empty
@@ -81,6 +93,10 @@ python -m distributed_rag.compare - --profile very_strict --json < passages.json
 - The unconstrained reference sends everything and can exceed the allowance. The
   offline oracle prioritizes the shortest labeled supports within the same text cap.
   Use `--json` for selected and dropped IDs, byte totals, modeled time and link settings.
+
+If you installed the [full study package](docs/experiment_commands.md), you can
+also run `rag-compare passages.json` from any directory. Run `rag-compare` without
+a file to use the bundled bridge example.
 
 ## Check the budget boundary
 
@@ -96,7 +112,8 @@ python -m distributed_rag.compare examples/boundary.json --profile very_strict -
 
 At 0.25 Mb/s for 20 ms, 625 bytes fit. Reserving 300 bytes leaves 325. Both policies
 skip `road` (326 bytes) and send `bus` (325 bytes) in exactly 20 ms. Historical replay
-caps text alone, so both pick `road` and take **20.032 ms**. Explicit link flags override
+caps text alone and retains the original floating-point ranking and budget calculations.
+Both policies then pick `road` and take **20.032 ms**. Explicit link flags override
 [profile values](configs/network_profiles.yaml). With no profile the defaults are
 0.008 Mb/s, 80 ms and 16 bytes of overhead.
 

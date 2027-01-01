@@ -90,3 +90,22 @@ def test_whole_byte_boundary_is_not_lost_to_float_rounding():
     # Replay preserves the original float truncation as well as its text-only cap.
     legacy = network.model_copy(update={"budget_scope": "payload"})
     assert payload_budget_bytes(legacy) == 1000
+
+
+def test_impossible_envelope_rejected_before_study_work(tmp_path):
+    from distributed_rag.evaluation.offline_runner import run_offline_experiment
+    from distributed_rag.services.client import run_distributed_experiment
+
+    network = NetworkConfig(bandwidth_mbps=0.008, transfer_time_allowance_s=0.010)
+    common = dict(queries_path=tmp_path / "missing", output_dir=tmp_path / "out", network=network)
+    with pytest.raises(ValueError, match="cannot cover"):
+        run_offline_experiment(
+            **common,
+            corpus_path=tmp_path,
+            index_dir=tmp_path,
+            embedding_model="unused",
+            generator_model="unused",
+        )
+    with pytest.raises(ValueError, match="cannot cover"):
+        run_distributed_experiment(**common, retriever_url="unused", generator_url="unused")
+    assert not common["output_dir"].exists()

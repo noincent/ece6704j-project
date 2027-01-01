@@ -1,13 +1,15 @@
 from __future__ import annotations
 
 from pathlib import Path
-import json
+from typing import TYPE_CHECKING
 
-import faiss
 import numpy as np
 
 from distributed_rag.schemas import Chunk
 from distributed_rag.utils.io import read_jsonl
+
+if TYPE_CHECKING:
+    import faiss
 
 
 class FaissRetriever:
@@ -16,7 +18,9 @@ class FaissRetriever:
         self.corpus = corpus
 
     @classmethod
-    def from_paths(cls, index_dir: str | Path, corpus_path: str | Path) -> "FaissRetriever":
+    def from_paths(cls, index_dir: str | Path, corpus_path: str | Path) -> FaissRetriever:
+        import faiss
+
         index_dir = Path(index_dir)
         index = faiss.read_index(str(index_dir / "faiss.index"))
         corpus = [Chunk.model_validate(row) for row in read_jsonl(corpus_path)]
@@ -40,6 +44,8 @@ def build_faiss_index(
     embeddings: np.ndarray,
     index_dir: str | Path,
 ) -> Path:
+    import faiss
+
     index_dir = Path(index_dir)
     index_dir.mkdir(parents=True, exist_ok=True)
 

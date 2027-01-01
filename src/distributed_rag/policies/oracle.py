@@ -1,6 +1,11 @@
 from __future__ import annotations
 
-from distributed_rag.policies.base import TransferPolicy, estimate_transfer_time_s
+from distributed_rag.policies.base import (
+    TransferPolicy,
+    estimate_transfer_time_s,
+    payload_budget_bytes,
+    select_within_budget,
+)
 from distributed_rag.schemas import Chunk, NetworkConfig, TransferDecision
 
 
@@ -14,7 +19,7 @@ class OracleEvidenceAwarePolicy(TransferPolicy):
         query_supporting_chunk_ids: set[str] | None = None,
     ) -> TransferDecision:
         support_ids = query_supporting_chunk_ids or set()
-        budget_bytes = int((network.bandwidth_mbps * 1_000_000 / 8) * network.transfer_time_allowance_s)
+        budget_bytes = payload_budget_bytes(network)
 
         ranked = sorted(
             candidates,
@@ -26,18 +31,16 @@ class OracleEvidenceAwarePolicy(TransferPolicy):
             reverse=True,
         )
 
-        selected: list[Chunk] = []
-        used = 0
-        for chunk in ranked:
-            if used + chunk.byte_size > budget_bytes:
-                continue
-            selected.append(chunk)
-            used += chunk.byte_size
+        selected, used = select_within_budget(ranked, budget_bytes)
 
         return TransferDecision(
             policy_name=self.name,
             selected_chunks=selected,
             total_bytes=used,
             estimated_transfer_time_s=estimate_transfer_time_s(used, network),
-            metadata={"budget_bytes": budget_bytes, "oracle": True},
+            metadata={
+                "budget_bytes": budget_bytes,
+                "budget_scope": network.budget_scope,
+                "oracle": True,
+            },
         )

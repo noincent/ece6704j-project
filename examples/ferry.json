@@ -1,0 +1,9 @@
+{
+  "question": "When and where does the ferry to Elm depart?",
+  "passages": [
+    {"id": "A", "text": "The island ferry has a cafe and an indoor seating area.", "score": 0.95},
+    {"id": "B", "text": "The ferry to Elm leaves at 7.", "score": 0.90},
+    {"id": "C", "text": "It departs from Pier 4.", "score": 0.65}
+  ],
+  "supporting_ids": ["B", "C"]
+}

@@ -15,7 +15,7 @@ from distributed_rag.evaluation.metrics import (
     pairwise_policy_jaccard,
     qa_score_details,
 )
-from distributed_rag.policies.factory import build_default_policies
+from distributed_rag.policies.factory import build_default_policies, study_decisions
 from distributed_rag.schemas import (
     Chunk,
     GenerationRequest,
@@ -85,13 +85,7 @@ def run_distributed_experiment(
             both_gold_present = both_gold_chunks_in_top_k(candidate_chunk_ids, support_ids)
             query_results: list[dict[str, Any]] = []
 
-            for policy in policies:
-                decision = policy.select(
-                    candidates=retrieved.candidates,
-                    network=network,
-                    query_supporting_chunk_ids=support_ids,
-                )
-
+            for decision in study_decisions(policies, retrieved.candidates, network, support_ids):
                 generation_start = time.perf_counter()
                 gen_resp = client.post(
                     f"{generator_url.rstrip('/')}/generate",
@@ -124,7 +118,7 @@ def run_distributed_experiment(
                         question=query.question,
                         gold_answer=query.answer,
                         predicted_answer=predicted,
-                        policy_name=policy.name,
+                        policy_name=decision.policy_name,
                         total_bytes=decision.total_bytes,
                         evidence_recall=selected_set_recall,
                         candidate_pool_evidence_recall=candidate_pool_recall,
@@ -167,6 +161,7 @@ def run_distributed_experiment(
                             candidates=retrieved.candidates,
                             decision_metadata={
                                 "selected_chunk_ids": selected_chunk_ids,
+                                "network": network.model_dump(),
                                 **decision.metadata,
                             },
                             gen_meta=gen_meta,

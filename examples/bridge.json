@@ -1,0 +1,9 @@
+{
+  "question": "Where was the designer of the Delta bridge born?",
+  "passages": [
+    {"id": "A", "text": "Lena designed the Delta bridge.", "score": 0.95},
+    {"id": "B", "text": "Lena was born in Porto, Portugal.", "score": 0.90},
+    {"id": "C", "text": "Porto is a city.", "score": 0.65}
+  ],
+  "supporting_ids": ["A", "B"]
+}

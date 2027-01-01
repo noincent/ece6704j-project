@@ -1,6 +1,11 @@
 # Results Summary
 
-This document summarizes the current 20-query HotpotQA policy-analysis experiments. The main
+> **Historical study at `e7664ad`.** Selection used the full bandwidth allowance for text.
+> Transfer time also charged fixed overhead. The [current default](../README.md) reserves
+> that overhead before selection and excludes empty chunk bodies from prompt evidence.
+> See [experiment commands](experiment_commands.md) for the original selection settings.
+
+This document summarizes the original 20-query HotpotQA policy-analysis experiments. The main
 results use policy-only evaluation: retrieval, transfer selection, prompt budgeting, evidence
 metrics, and prompt-quality metrics are computed without running full generator decoding. Existing
 T5Gemma generation runs remain useful for QA inspection, but EM/F1 are not the headline signal here.

@@ -7,8 +7,7 @@ from distributed_rag.schemas import Chunk
 
 
 class TokenizerLike(Protocol):
-    def __call__(self, text: str, add_special_tokens: bool = True) -> dict[str, list]:
-        ...
+    def __call__(self, text: str, add_special_tokens: bool = True) -> dict[str, list]: ...
 
     def decode(
         self,
@@ -16,8 +15,7 @@ class TokenizerLike(Protocol):
         *,
         skip_special_tokens: bool = True,
         clean_up_tokenization_spaces: bool = True,
-    ) -> str:
-        ...
+    ) -> str: ...
 
 
 @dataclass(slots=True)
@@ -115,7 +113,9 @@ def _truncate_chunk_to_fit(
         candidate_chunk = _copy_chunk_with_text(chunk, candidate_text)
         prompt = build_qa_prompt(question, accepted_chunks + [candidate_chunk])
         if _prompt_token_count(tokenizer, prompt) <= max_input_tokens:
-            best = candidate_chunk
+            # A title alone must not turn into an evidence hit.
+            if candidate_text and text_token_count(tokenizer, candidate_text):
+                best = candidate_chunk
             low = mid + 1
         else:
             high = mid - 1
@@ -124,9 +124,7 @@ def _truncate_chunk_to_fit(
 
 
 def build_qa_prompt(question: str, chunks: list[Chunk]) -> str:
-    context = "\n\n".join(
-        _format_chunk(idx + 1, chunk) for idx, chunk in enumerate(chunks)
-    )
+    context = "\n\n".join(_format_chunk(idx + 1, chunk) for idx, chunk in enumerate(chunks))
     return f"""Answer the question using only the provided context when possible.
 
 Question:
@@ -156,6 +154,9 @@ def build_budgeted_qa_prompt(
     dropped_chunk_ids: list[str] = []
 
     for idx, chunk in enumerate(chunks):
+        if not chunk.text.strip() or not text_token_count(tokenizer, chunk.text):
+            dropped_chunk_ids.append(chunk.chunk_id)
+            continue
         prompt = build_qa_prompt(resolved_question, accepted_chunks + [chunk])
         if _prompt_token_count(tokenizer, prompt) <= max_input_tokens:
             accepted_chunks.append(chunk)

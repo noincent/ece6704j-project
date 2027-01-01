@@ -1,6 +1,10 @@
 from __future__ import annotations
 
-from distributed_rag.policies.base import TransferPolicy, estimate_transfer_time_s
+from distributed_rag.policies.base import (
+    TransferPolicy,
+    estimate_transfer_time_s,
+    select_within_budget,
+)
 from distributed_rag.schemas import Chunk, NetworkConfig, TransferDecision
 
 
@@ -16,13 +20,7 @@ class FixedBudgetPolicy(TransferPolicy):
         network: NetworkConfig,
         query_supporting_chunk_ids: set[str] | None = None,
     ) -> TransferDecision:
-        selected: list[Chunk] = []
-        used = 0
-        for chunk in candidates:
-            if used + chunk.byte_size > self.budget_bytes:
-                continue
-            selected.append(chunk)
-            used += chunk.byte_size
+        selected, used = select_within_budget(candidates, self.budget_bytes)
 
         return TransferDecision(
             policy_name=self.name,

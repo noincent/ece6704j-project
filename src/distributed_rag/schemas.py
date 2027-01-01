@@ -1,8 +1,10 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
+
+from distributed_rag.utils.text import byte_size_utf8
 
 
 class Chunk(BaseModel):
@@ -10,11 +12,16 @@ class Chunk(BaseModel):
     title: str | None = None
     paragraph_index: int | None = None
     text: str
-    byte_size: int
     token_count: int
     retrieval_score: float | None = None
     is_gold_support: bool | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
+
+    @computed_field
+    @property
+    def byte_size(self) -> int:
+        """Derive the serialized size from the current body, ignoring cached input sizes."""
+        return byte_size_utf8(self.text)
 
 
 class QueryExample(BaseModel):
@@ -27,10 +34,12 @@ class QueryExample(BaseModel):
 
 
 class NetworkConfig(BaseModel):
-    bandwidth_mbps: float
-    rtt_ms: float = 0.0
-    transfer_time_allowance_s: float = 0.5
-    payload_overhead_bytes: int = 300
+    bandwidth_mbps: float = Field(gt=0, allow_inf_nan=False)
+    rtt_ms: float = Field(default=0.0, ge=0, allow_inf_nan=False)
+    transfer_time_allowance_s: float = Field(default=0.5, ge=0, allow_inf_nan=False)
+    payload_overhead_bytes: int = Field(default=300, ge=0)
+    # The original study capped text alone but charged overhead in the latency estimate.
+    budget_scope: Literal["wire", "payload"] = "wire"
 
 
 class RetrieverResponse(BaseModel):

@@ -53,9 +53,11 @@ The analysis also tracks:
 - gold evidence token share in the final prompt
 - raw and normalized EM/F1 as supporting QA metrics
 
-## Current Interpretation
+## Original 20-question study
 
-The current experiments show that transfer policy effects depend strongly on the network regime.
+These findings use the historical text-only allowance at `e7664ad`. The
+[comparison CLI](../README.md) reserves overhead first and gives retrieval order
+the same budget as score per byte. The original study used a separate fixed cap.
 
 - Loose (`moderate`) is too loose for paragraph-level HotpotQA chunks; policies select nearly
   identical context.
@@ -66,4 +68,4 @@ The current experiments show that transfer policy effects depend strongly on the
 - QA scores should be interpreted carefully. The repo now includes conservative answer extraction
   and raw-vs-normalized QA summaries, but QA remains secondary to the systems evidence.
 
-See `docs/results_summary.md` for the current result table and interpretation.
+See the [study tables](results_summary.md) for the original results and interpretation.

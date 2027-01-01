@@ -15,7 +15,7 @@ from distributed_rag.evaluation.metrics import (
     qa_score_details,
 )
 from distributed_rag.llm.generator import Generator, PromptBudgeter
-from distributed_rag.policies.factory import build_default_policies
+from distributed_rag.policies.factory import build_default_policies, study_decisions
 from distributed_rag.retrieval.embedder import Embedder
 from distributed_rag.retrieval.index import FaissRetriever
 from distributed_rag.schemas import Chunk, NetworkConfig, QueryExample, QueryRunResult
@@ -105,13 +105,7 @@ def run_offline_experiment(
         both_gold_present = both_gold_chunks_in_top_k(candidate_chunk_ids, support_ids)
         query_results: list[dict[str, Any]] = []
 
-        for policy in policies:
-            transfer_decision = policy.select(
-                candidates=candidates,
-                network=network,
-                query_supporting_chunk_ids=support_ids,
-            )
-
+        for transfer_decision in study_decisions(policies, candidates, network, support_ids):
             if skip_generation:
                 if prompt_budgeter is None:
                     raise RuntimeError("Prompt budgeter was not initialized")
@@ -150,7 +144,7 @@ def run_offline_experiment(
                 question=query.question,
                 gold_answer=query.answer,
                 predicted_answer=predicted,
-                policy_name=policy.name,
+                policy_name=transfer_decision.policy_name,
                 total_bytes=transfer_decision.total_bytes,
                 evidence_recall=selected_set_recall,
                 candidate_pool_evidence_recall=candidate_pool_recall,
@@ -196,6 +190,7 @@ def run_offline_experiment(
                     candidates=candidates,
                     transfer_decision_metadata={
                         "selected_chunk_ids": selected_chunk_ids,
+                        "network": network.model_dump(),
                         **transfer_decision.metadata,
                     },
                     gen_meta=gen_meta,

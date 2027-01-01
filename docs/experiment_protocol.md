@@ -1,7 +1,12 @@
 # Experiment Protocol
 
-This protocol describes the current recommended workflow. Policy-only runs are the primary systems
-experiments; full-generation runs are secondary QA/cost diagnostics.
+> **Historical study at `e7664ad`.** Selection used the full bandwidth allowance for text.
+> Transfer time also charged fixed overhead. The [current default](../README.md) reserves
+> that overhead before selection and excludes empty chunk bodies from prompt evidence.
+> See [experiment commands](experiment_commands.md) for the original selection settings.
+
+The team used policy-only runs for the main systems experiments and full generation
+for secondary QA and cost diagnostics.
 
 ## Primary Policy-Only Run
 
@@ -25,6 +30,7 @@ python -m distributed_rag.cli run-offline \
   --index-dir artifacts/index \
   --output-dir artifacts/policy_only/t5gemma_strict_top10 \
   --generator-config-path configs/generator_t5gemma.yaml \
+  --network-profiles-path configs/network_profiles_historical.yaml \
   --network-profile strict \
   --top-k 10 \
   --max-queries 20 \

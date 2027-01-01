@@ -1,5 +1,10 @@
 # Report Results Section
 
+> **Historical study at `e7664ad`.** Selection used the full bandwidth allowance for text.
+> Transfer time also charged fixed overhead. The [current default](../README.md) reserves
+> that overhead before selection and excludes empty chunk bodies from prompt evidence.
+> See [experiment commands](experiment_commands.md) for the original selection settings.
+
 This document is the report-style narrative version of the results. For compact factual tables, see
 `docs/results_summary.md`; for QA normalization and latency/cost diagnostics, see
 `docs/qa_evaluation_summary.md`.

@@ -1,0 +1,15 @@
+{
+  "question": "How can I reach the east bank during the bridge closure?",
+  "passages": [
+    {
+      "id": "road",
+      "text": "After last night's storm, crews inspected the west approach to the river bridge and found debris across the cycle lane. A maintenance truck is parked by the east gate. The council will publish an updated traffic plan after the next inspection, which is scheduled for noon. Drivers should use the bypass until the road reopens.",
+      "score": 0.95
+    },
+    {
+      "id": "bus",
+      "text": "The free accessible shuttle between the station and the east bank will run every twenty minutes from 7 a.m. to 9 p.m. while the bridge is closed. Board at the bus stop beside the station café. Bicycles are allowed only on the first and last trips of the day. Riders with wheelchairs can use the ramp at the front of the bus.",
+      "score": 0.90
+    }
+  ]
+}

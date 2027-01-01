@@ -1,4 +1,6 @@
 profiles:
+  # Default wire budgets include 300 bytes of overhead. For the original
+  # text-only selection rule, see network_profiles_historical.yaml.
   # Main report regimes:
   # - loose: generous sanity-check profile
   # - moderate: Loose regime used in results; too permissive for paragraph HotpotQA

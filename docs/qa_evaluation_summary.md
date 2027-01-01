@@ -1,5 +1,10 @@
 # QA Evaluation And Cost Summary
 
+> **Historical study at `e7664ad`.** Selection used the full bandwidth allowance for text.
+> Transfer time also charged fixed overhead. The [current default](../README.md) reserves
+> that overhead before selection and excludes empty chunk bodies from prompt evidence.
+> See [experiment commands](experiment_commands.md) for the original selection settings.
+
 This note summarizes the post-hoc QA evaluation pass on the existing full-generation artifacts. The
 main systems result remains the policy/evidence analysis; this QA pass is a diagnostic layer for
 understanding answer formatting, quality retention, bytes, and latency.

@@ -1,0 +1,43 @@
+# Historical payload-only selection. The latency estimate still includes overhead.
+profiles:
+  # Main report regimes:
+  # - loose: generous sanity-check profile
+  # - moderate: Loose regime used in results; too permissive for paragraph HotpotQA
+  # - strict: Constrained regime with intermediate policy separation
+  # - very_strict: Stress regime that exposes transfer-policy behavior
+  loose:
+    budget_scope: payload
+    bandwidth_mbps: 100
+    rtt_ms: 10
+    transfer_time_allowance_s: 1.0
+  moderate:
+    budget_scope: payload
+    bandwidth_mbps: 20
+    rtt_ms: 50
+    transfer_time_allowance_s: 0.5
+  strict:
+    budget_scope: payload
+    bandwidth_mbps: 0.5
+    rtt_ms: 100
+    transfer_time_allowance_s: 0.05
+  very_strict:
+    budget_scope: payload
+    bandwidth_mbps: 0.25
+    rtt_ms: 150
+    transfer_time_allowance_s: 0.02
+  # Earlier compatibility profiles kept for older scripts/artifacts.
+  good:
+    budget_scope: payload
+    bandwidth_mbps: 100
+    rtt_ms: 10
+    transfer_time_allowance_s: 1.0
+  constrained:
+    budget_scope: payload
+    bandwidth_mbps: 5
+    rtt_ms: 100
+    transfer_time_allowance_s: 0.25
+  severe:
+    budget_scope: payload
+    bandwidth_mbps: 2
+    rtt_ms: 100
+    transfer_time_allowance_s: 0.25

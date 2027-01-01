@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-from sentence_transformers import SentenceTransformer
 import numpy as np
 
 
 class Embedder:
     def __init__(self, model_name: str, normalize: bool = True) -> None:
+        from sentence_transformers import SentenceTransformer
+
         self.model = SentenceTransformer(model_name)
         self.normalize = normalize
 

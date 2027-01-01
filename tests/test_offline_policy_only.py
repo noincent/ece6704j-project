@@ -27,7 +27,6 @@ class FakeRetriever:
                 chunk_id="gold",
                 title="Gold",
                 text="gold evidence",
-                byte_size=100,
                 token_count=2,
                 retrieval_score=0.9,
             ),
@@ -35,7 +34,6 @@ class FakeRetriever:
                 chunk_id="distractor",
                 title="Distractor",
                 text="distractor context",
-                byte_size=100,
                 token_count=2,
                 retrieval_score=0.8,
             ),
@@ -116,6 +114,8 @@ def test_skip_generation_writes_policy_rows_with_prompt_metrics(tmp_path, monkey
         assert row["f1"] is None
         assert row["generation_latency_s"] == 0.0
         assert row["metadata"]["generation_skipped"] is True
+        assert row["metadata"]["network"]["budget_scope"] == "wire"
+        assert row["metadata"]["network"]["payload_overhead_bytes"] == 300
         assert row["metadata"]["prompt_token_count"] == 10
         assert row["final_prompt_chunk_count"] >= 1
 

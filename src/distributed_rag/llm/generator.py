@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
-from dataclasses import dataclass, field
 import logging
 import time
+from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
 from typing import Any
-
-from transformers import AutoTokenizer, pipeline
 
 from distributed_rag.prompts import PromptBuildResult, build_budgeted_qa_prompt
 from distributed_rag.schemas import Chunk
@@ -41,22 +39,18 @@ class GeneratorBackend(ABC):
 
     @property
     @abstractmethod
-    def backend_name(self) -> str:
-        ...
+    def backend_name(self) -> str: ...
 
     @property
     @abstractmethod
-    def tokenizer(self) -> Any:
-        ...
+    def tokenizer(self) -> Any: ...
 
     @property
     @abstractmethod
-    def default_max_input_tokens(self) -> int:
-        ...
+    def default_max_input_tokens(self) -> int: ...
 
     @abstractmethod
-    def generate_text(self, prompt: str, *, max_new_tokens: int) -> tuple[str, dict[str, Any]]:
-        ...
+    def generate_text(self, prompt: str, *, max_new_tokens: int) -> tuple[str, dict[str, Any]]: ...
 
     def build_prompt(
         self,
@@ -75,6 +69,8 @@ class GeneratorBackend(ABC):
 
 class HuggingFaceSeq2SeqBackend(GeneratorBackend):
     def __init__(self, model_name: str) -> None:
+        from transformers import AutoTokenizer, pipeline
+
         super().__init__(model_name)
         self._tokenizer = AutoTokenizer.from_pretrained(model_name)
         self._pipeline = pipeline(
@@ -115,6 +111,8 @@ class HuggingFaceSeq2SeqBackend(GeneratorBackend):
 
 class HuggingFaceCausalLMBackend(GeneratorBackend):
     def __init__(self, model_name: str) -> None:
+        from transformers import AutoTokenizer, pipeline
+
         super().__init__(model_name)
         self._tokenizer = AutoTokenizer.from_pretrained(model_name)
         self._pipeline = pipeline(
@@ -206,6 +204,8 @@ class PromptBudgeter:
 
     def __post_init__(self) -> None:
         self.backend_name = self.backend_name or infer_backend_name(self.model_name)
+        from transformers import AutoTokenizer
+
         self.tokenizer = AutoTokenizer.from_pretrained(self.model_name)
         if self.max_input_tokens is None:
             self.max_input_tokens = _resolve_model_max_length(

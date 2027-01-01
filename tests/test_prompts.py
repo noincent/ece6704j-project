@@ -72,3 +72,30 @@ def test_budgeted_prompt_truncates_and_drops_when_budget_is_tight():
     assert result.truncated_chunk_ids == ["b"]
     assert result.dropped_chunk_ids == ["c"]
     assert result.used_chunks[-1].metadata["truncated_for_prompt"] is True
+
+
+def test_heading_alone_is_not_evidence():
+    from distributed_rag.prompts import build_qa_prompt
+
+    tokenizer = FakeTokenizer()
+    heading_only = build_qa_prompt("q", [make_chunk("gold", "")])
+    budget = len(tokenizer(heading_only)["input_ids"])
+    result = build_budgeted_qa_prompt("q", [make_chunk("gold", "answer here")], tokenizer, budget)
+    assert result.used_chunks == []
+    assert result.chunk_token_counts == {}
+    assert result.truncated_chunk_ids == []
+    assert result.dropped_chunk_ids == ["gold"]
+    assert "title-gold" not in result.prompt
+
+    # A single available body token changes the result.
+    kept = build_budgeted_qa_prompt("q", [make_chunk("gold", "answer here")], tokenizer, budget + 1)
+    assert kept.chunk_token_counts == {"gold": 1}
+    assert kept.truncated_chunk_ids == ["gold"]
+
+
+def test_empty_paragraph_does_not_hide_later_evidence():
+    result = build_budgeted_qa_prompt(
+        "q", [make_chunk("empty", "  "), make_chunk("gold", "answer")], FakeTokenizer(), 100
+    )
+    assert result.dropped_chunk_ids == ["empty"]
+    assert result.chunk_token_counts == {"gold": 1}

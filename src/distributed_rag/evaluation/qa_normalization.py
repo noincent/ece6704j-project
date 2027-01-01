@@ -70,9 +70,7 @@ def extract_answer(prediction: str, gold_answer: str) -> tuple[str, str]:
     if normalized_gold in {"yes", "no"}:
         yes_no = re.match(r"(?i)^\s*(yes|no)\b", span)
         if yes_no:
-            return yes_no.group(1).lower(), (
-                "yes_no" if method == "none" else f"{method}+yes_no"
-            )
+            return yes_no.group(1).lower(), ("yes_no" if method == "none" else f"{method}+yes_no")
 
     if method != "none":
         sentence_end = re.search(r"(?<=[.!?])\s+", span)

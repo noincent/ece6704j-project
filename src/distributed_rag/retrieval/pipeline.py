@@ -4,7 +4,7 @@ from pathlib import Path
 
 from distributed_rag.retrieval.embedder import Embedder
 from distributed_rag.retrieval.index import build_faiss_index
-from distributed_rag.utils.io import read_jsonl, write_jsonl
+from distributed_rag.utils.io import read_jsonl
 
 
 def build_index_from_corpus(

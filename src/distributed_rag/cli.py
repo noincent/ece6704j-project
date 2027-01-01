@@ -113,12 +113,14 @@ def run_offline(
     transfer_time_allowance_s: float = typer.Option(0.5),
     max_queries: int | None = typer.Option(None),
 ) -> None:
-    generator_model, generator_backend, generator_max_input_tokens, generator_max_new_tokens = _resolve_generator_settings(
-        generator_config_path=generator_config_path,
-        generator_model=generator_model,
-        generator_backend=generator_backend,
-        generator_max_input_tokens=generator_max_input_tokens,
-        max_new_tokens=generator_max_new_tokens,
+    generator_model, generator_backend, generator_max_input_tokens, generator_max_new_tokens = (
+        _resolve_generator_settings(
+            generator_config_path=generator_config_path,
+            generator_model=generator_model,
+            generator_backend=generator_backend,
+            generator_max_input_tokens=generator_max_input_tokens,
+            max_new_tokens=generator_max_new_tokens,
+        )
     )
     network = _resolve_network(
         network_profile=network_profile,
@@ -171,12 +173,14 @@ def serve_generator(
     host: str = typer.Option("127.0.0.1"),
     port: int = typer.Option(8002),
 ) -> None:
-    generator_model, generator_backend, max_input_tokens, max_new_tokens = _resolve_generator_settings(
-        generator_config_path=generator_config_path,
-        generator_model=generator_model,
-        generator_backend=generator_backend,
-        generator_max_input_tokens=max_input_tokens,
-        max_new_tokens=max_new_tokens,
+    generator_model, generator_backend, max_input_tokens, max_new_tokens = (
+        _resolve_generator_settings(
+            generator_config_path=generator_config_path,
+            generator_model=generator_model,
+            generator_backend=generator_backend,
+            generator_max_input_tokens=max_input_tokens,
+            max_new_tokens=max_new_tokens,
+        )
     )
     app_ = build_generator_app(
         generator_model=generator_model,
@@ -240,18 +244,21 @@ def run_profile_sweep(
     fixed_budget_bytes: int = typer.Option(6000),
     max_queries: int | None = typer.Option(None),
 ) -> None:
-    generator_model, generator_backend, generator_max_input_tokens, generator_max_new_tokens = _resolve_generator_settings(
-        generator_config_path=generator_config_path,
-        generator_model=generator_model,
-        generator_backend=generator_backend,
-        generator_max_input_tokens=generator_max_input_tokens,
-        max_new_tokens=generator_max_new_tokens,
+    generator_model, generator_backend, generator_max_input_tokens, generator_max_new_tokens = (
+        _resolve_generator_settings(
+            generator_config_path=generator_config_path,
+            generator_model=generator_model,
+            generator_backend=generator_backend,
+            generator_max_input_tokens=generator_max_input_tokens,
+            max_new_tokens=generator_max_new_tokens,
+        )
     )
     profile_map = load_network_profiles(network_profiles_path)
     for profile_name in [name.strip() for name in profiles.split(",") if name.strip()]:
         if profile_name not in profile_map:
             raise typer.BadParameter(
-                f"Unknown network profile '{profile_name}'. Available: {', '.join(sorted(profile_map))}"
+                f"Unknown network profile '{profile_name}'. "
+                f"Available: {', '.join(sorted(profile_map))}"
             )
         run_offline_experiment(
             queries_path=queries_path,

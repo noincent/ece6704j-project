@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-import time
 
 from fastapi import FastAPI
 from pydantic import BaseModel
@@ -34,6 +33,8 @@ def build_app(
     def retrieve(req: RetrieveRequest) -> RetrieverResponse:
         emb = embedder.encode([req.question])[0]
         candidates = retriever.search(emb, top_k=req.top_k)
-        return RetrieverResponse(query_id=req.query_id, question=req.question, candidates=candidates)
+        return RetrieverResponse(
+            query_id=req.query_id, question=req.question, candidates=candidates
+        )
 
     return app

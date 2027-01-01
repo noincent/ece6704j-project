@@ -65,15 +65,18 @@ def run_error_analysis(
     causes = []
     if retrieval_ceiling_queries:
         causes.append(
-            f"- Retrieval ceiling: {len(retrieval_ceiling_queries)} queries had candidate_pool_evidence_recall < 1.0."
+            f"- Retrieval ceiling: {len(retrieval_ceiling_queries)} "
+            "queries had candidate_pool_evidence_recall < 1.0."
         )
     if prompt_drop_queries:
         causes.append(
-            f"- Prompt trimming: {len(prompt_drop_queries)} queries lost gold evidence between selected set and final prompt."
+            f"- Prompt trimming: {len(prompt_drop_queries)} "
+            "queries lost gold evidence between selected set and final prompt."
         )
     if high_similarity_queries:
         causes.append(
-            f"- Policy similarity: {len(high_similarity_queries)} queries had high selected-set overlap across policies."
+            f"- Policy similarity: {len(high_similarity_queries)} "
+            "queries had high selected-set overlap across policies."
         )
     if not causes:
         causes.append("- No single dominant bottleneck detected from the current heuristics.")
@@ -86,11 +89,13 @@ def run_error_analysis(
             *causes,
             "",
             "## Query buckets",
-            f"- Queries where all policies had the same selected-set evidence recall: {same_evidence_queries}",
+            f"- Queries where all policies had the same selected-set evidence recall: "
+            f"{same_evidence_queries}",
             f"- Queries where adaptive beat full_transfer on F1: {adaptive_beats_full_queries}",
             f"- Queries where oracle did not beat adaptive: {oracle_not_beating_adaptive_queries}",
             f"- Queries where candidate-pool recall < 1.0: {retrieval_ceiling_queries}",
-            f"- Queries where final-prompt recall dropped below selected-set recall: {prompt_drop_queries}",
+            f"- Queries where final-prompt recall dropped below selected-set recall: "
+            f"{prompt_drop_queries}",
             "",
         ]
     )

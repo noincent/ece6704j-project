@@ -36,7 +36,9 @@ def compare_experiments(
         "avg_total_bytes",
         "avg_selected_set_jaccard_vs_other_policies",
     ]:
-        merged[f"delta_{metric}"] = merged[f"{metric}_{right_label}"] - merged[f"{metric}_{left_label}"]
+        merged[f"delta_{metric}"] = (
+            merged[f"{metric}_{right_label}"] - merged[f"{metric}_{left_label}"]
+        )
 
     out_dir = analysis_output_dir(Path(left).parent if Path(left).is_file() else left, output_dir)
     save_frame(merged, out_dir, f"comparison_{left_label}_vs_{right_label}")

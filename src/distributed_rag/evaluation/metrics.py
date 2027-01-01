@@ -12,16 +12,22 @@ def evidence_recall(selected_chunk_ids: set[str], supporting_chunk_ids: set[str]
     return len(selected_chunk_ids & supporting_chunk_ids) / len(supporting_chunk_ids)
 
 
-def chunk_ranks(candidate_chunk_ids: list[str], supporting_chunk_ids: set[str]) -> tuple[int | None, int | None]:
+def chunk_ranks(
+    candidate_chunk_ids: list[str], supporting_chunk_ids: set[str]
+) -> tuple[int | None, int | None]:
     ranks = sorted(
-        idx + 1 for idx, chunk_id in enumerate(candidate_chunk_ids) if chunk_id in supporting_chunk_ids
+        idx + 1
+        for idx, chunk_id in enumerate(candidate_chunk_ids)
+        if chunk_id in supporting_chunk_ids
     )
     first = ranks[0] if len(ranks) >= 1 else None
     second = ranks[1] if len(ranks) >= 2 else None
     return first, second
 
 
-def both_gold_chunks_in_top_k(candidate_chunk_ids: list[str], supporting_chunk_ids: set[str]) -> bool:
+def both_gold_chunks_in_top_k(
+    candidate_chunk_ids: list[str], supporting_chunk_ids: set[str]
+) -> bool:
     target = min(2, len(supporting_chunk_ids))
     if target == 0:
         return True
@@ -57,7 +63,9 @@ def jaccard_overlap(left: set[str], right: set[str]) -> float:
     return len(left & right) / len(union)
 
 
-def pairwise_policy_jaccard(selected_sets_by_policy: dict[str, set[str]]) -> dict[str, dict[str, float]]:
+def pairwise_policy_jaccard(
+    selected_sets_by_policy: dict[str, set[str]],
+) -> dict[str, dict[str, float]]:
     out = {policy: {} for policy in selected_sets_by_policy}
     for left_policy, right_policy in combinations(selected_sets_by_policy, 2):
         score = jaccard_overlap(

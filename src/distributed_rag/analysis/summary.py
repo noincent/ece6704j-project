@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pandas as pd
 
 from distributed_rag.analysis.common import analysis_output_dir, load_results_frame, save_frame
-
 
 SUMMARY_COLUMNS = [
     "policy_name",
@@ -63,9 +61,15 @@ def summarize_results(
             "policy_name": list(grouped.groups.keys()),
             "n": grouped.size().values,
             "avg_total_bytes": grouped["total_bytes"].mean().values,
-            "avg_candidate_pool_evidence_recall": grouped["candidate_pool_evidence_recall"].mean().values,
-            "avg_selected_set_evidence_recall": grouped["selected_set_evidence_recall"].mean().values,
-            "avg_final_prompt_evidence_recall": grouped["final_prompt_evidence_recall"].mean().values,
+            "avg_candidate_pool_evidence_recall": grouped["candidate_pool_evidence_recall"]
+            .mean()
+            .values,
+            "avg_selected_set_evidence_recall": grouped["selected_set_evidence_recall"]
+            .mean()
+            .values,
+            "avg_final_prompt_evidence_recall": grouped["final_prompt_evidence_recall"]
+            .mean()
+            .values,
             "avg_exact_match": grouped["exact_match"].mean().values,
             "avg_f1": grouped["f1"].mean().values,
             "avg_latency_s": grouped["latency_s"].mean().values,
@@ -79,20 +83,26 @@ def summarize_results(
             "avg_final_prompt_chunk_count": grouped["final_prompt_chunk_count"].mean().values,
             "avg_dropped_chunk_count": grouped["dropped_chunk_count"].mean().values,
             "avg_truncated_chunk_count": grouped["truncated_chunk_count"].mean().values,
-            "avg_distractor_ratio_final_prompt": grouped["distractor_ratio_final_prompt"].mean().values,
+            "avg_distractor_ratio_final_prompt": grouped["distractor_ratio_final_prompt"]
+            .mean()
+            .values,
             "avg_gold_evidence_token_share_final_prompt": grouped[
                 "gold_evidence_token_share_final_prompt"
-            ].mean().values,
+            ]
+            .mean()
+            .values,
             "avg_prompt_token_count": grouped["metadata.prompt_token_count"].mean().values,
-            "queries_with_prompt_drops_rate": grouped["dropped_chunk_count"].apply(
-                lambda s: (s > 0).mean()
-            ).values,
-            "queries_with_prompt_truncation_rate": grouped["truncated_chunk_count"].apply(
-                lambda s: (s > 0).mean()
-            ).values,
+            "queries_with_prompt_drops_rate": grouped["dropped_chunk_count"]
+            .apply(lambda s: (s > 0).mean())
+            .values,
+            "queries_with_prompt_truncation_rate": grouped["truncated_chunk_count"]
+            .apply(lambda s: (s > 0).mean())
+            .values,
             "avg_selected_set_jaccard_vs_other_policies": grouped[
                 "metadata.selected_set_jaccard_vs_policy"
-            ].apply(_mean_jaccard).values,
+            ]
+            .apply(_mean_jaccard)
+            .values,
         }
     )[SUMMARY_COLUMNS]
 

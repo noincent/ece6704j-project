@@ -50,20 +50,12 @@ def _markdown_table(frame: pd.DataFrame) -> str:
         for column in rendered.columns
     }
     header = (
-        "| "
-        + " | ".join(str(column).ljust(widths[column]) for column in rendered.columns)
-        + " |"
+        "| " + " | ".join(str(column).ljust(widths[column]) for column in rendered.columns) + " |"
     )
-    separator = (
-        "| "
-        + " | ".join("-" * widths[column] for column in rendered.columns)
-        + " |"
-    )
+    separator = "| " + " | ".join("-" * widths[column] for column in rendered.columns) + " |"
     rows = [
         "| "
-        + " | ".join(
-            str(row[column]).ljust(widths[column]) for column in rendered.columns
-        )
+        + " | ".join(str(row[column]).ljust(widths[column]) for column in rendered.columns)
         + " |"
         for _, row in rendered.iterrows()
     ]
@@ -174,9 +166,7 @@ def summarize_qa_cost(
     out_dir = ensure_dir(output_dir)
 
     summary = (
-        _summarize_frame(combined)
-        if not combined.empty
-        else pd.DataFrame(columns=SUMMARY_COLUMNS)
+        _summarize_frame(combined) if not combined.empty else pd.DataFrame(columns=SUMMARY_COLUMNS)
     )
     summary.to_csv(out_dir / "qa_quality_cost_summary.csv", index=False)
     (out_dir / "qa_quality_cost_summary.md").write_text(

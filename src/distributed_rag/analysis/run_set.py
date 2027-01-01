@@ -55,20 +55,12 @@ def _markdown_table(frame: pd.DataFrame) -> str:
         for column in rendered.columns
     }
     header = (
-        "| "
-        + " | ".join(str(column).ljust(widths[column]) for column in rendered.columns)
-        + " |"
+        "| " + " | ".join(str(column).ljust(widths[column]) for column in rendered.columns) + " |"
     )
-    separator = (
-        "| "
-        + " | ".join("-" * widths[column] for column in rendered.columns)
-        + " |"
-    )
+    separator = "| " + " | ".join("-" * widths[column] for column in rendered.columns) + " |"
     rows = [
         "| "
-        + " | ".join(
-            str(row[column]).ljust(widths[column]) for column in rendered.columns
-        )
+        + " | ".join(str(row[column]).ljust(widths[column]) for column in rendered.columns)
         + " |"
         for _, row in rendered.iterrows()
     ]
@@ -89,9 +81,7 @@ def summarize_run_set(
         frames.append(summary)
 
     combined = (
-        pd.concat(frames, ignore_index=True)
-        if frames
-        else pd.DataFrame(columns=RUN_SET_COLUMNS)
+        pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=RUN_SET_COLUMNS)
     )
     combined = combined[RUN_SET_COLUMNS]
 
